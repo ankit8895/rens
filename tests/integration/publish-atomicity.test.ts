@@ -1,23 +1,28 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getInboxForRecipient, registerRecipient } from "../../src/notifications/inbox";
+import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
+import { registerRecipient } from "../../src/notifications/recipient";
 import { db } from "../../src/prisma/db";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 
-const firstRecipient = "user_test_ticket01_atomic_a_20261125";
-const secondRecipient = "user_test_ticket01_atomic_b_20261125";
+const clerkUserId = "user_test_ticket01_atomic_a_20261125";
+const unknownRecipient = "user_test_ticket01_atomic_b_20261125";
 const eventId = "evt_test_ticket01_atomic_20261125";
 
 beforeAll(async () => {
-  await registerRecipient(firstRecipient);
-  // Deliberately leave the second Recipient unregistered so the event is
-  // rejected inside the transaction after validation.
+  await cleanupNotificationTestData({
+    recipientIds: [clerkUserId, unknownRecipient],
+    eventIds: [eventId],
+  });
+  await registerRecipient(clerkUserId);
+  // Deliberately leave the second Recipient unregistered.
 });
 
 afterAll(async () => {
-  await db.orm.public.ProductEventOutbox.where({ eventId }).deleteAll();
-  await db.orm.public.Recipient.where((recipient) =>
-    recipient.id.in([firstRecipient, secondRecipient]),
-  ).deleteAll();
+  await cleanupNotificationTestData({
+    recipientIds: [clerkUserId, unknownRecipient],
+    eventIds: [eventId],
+  });
 });
 
 describe("durable acceptance", () => {
@@ -26,7 +31,7 @@ describe("durable acceptance", () => {
       eventId,
       eventType: "account.notice",
       schemaVersion: 1,
-      recipients: [firstRecipient, secondRecipient],
+      recipients: [clerkUserId, unknownRecipient],
       title: "Atomic acceptance",
       message: "Neither recipient should receive this.",
     });
@@ -38,6 +43,6 @@ describe("durable acceptance", () => {
       .where({ eventId })
       .all();
     expect(outbox).toEqual([]);
-    await expect(getInboxForRecipient(firstRecipient)).resolves.toEqual([]);
+    await expect(getInboxForRecipient(clerkUserId)).resolves.toEqual([]);
   });
 });

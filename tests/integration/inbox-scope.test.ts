@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getInboxForRecipient, registerRecipient } from "../../src/notifications/inbox";
+import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
-import { db } from "../../src/prisma/db";
+import { registerRecipient } from "../../src/notifications/recipient";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 
 const firstRecipient = "user_test_ticket01_scope_a_20261125";
 const secondRecipient = "user_test_ticket01_scope_b_20261125";
 const eventId = "evt_test_ticket01_scope_20261125";
 
 beforeAll(async () => {
+  await cleanupNotificationTestData({
+    recipientIds: [firstRecipient, secondRecipient],
+    eventIds: [eventId],
+  });
   await registerRecipient(firstRecipient);
   await registerRecipient(secondRecipient);
   await publishProductEvent({
@@ -21,10 +26,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await db.orm.public.ProductEventOutbox.where({ eventId }).deleteAll();
-  await db.orm.public.Recipient.where((recipient) =>
-    recipient.id.in([firstRecipient, secondRecipient]),
-  ).deleteAll();
+  await cleanupNotificationTestData({
+    recipientIds: [firstRecipient, secondRecipient],
+    eventIds: [eventId],
+  });
 });
 
 describe("recipient Inbox isolation", () => {

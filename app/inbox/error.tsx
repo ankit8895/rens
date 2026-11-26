@@ -1,6 +1,18 @@
 "use client";
 
-export default function InboxError({ retry }: { retry: () => void }) {
+import { useEffect } from "react";
+
+export default function InboxError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
+  useEffect(() => {
+    console.error("Failed to render the Inbox", error);
+  }, [error]);
+
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
       <h1 className="text-2xl font-semibold tracking-tight text-black dark:text-zinc-50">

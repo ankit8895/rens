@@ -1,19 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getInboxForRecipient, registerRecipient } from "../../src/notifications/inbox";
+import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
-import { db } from "../../src/prisma/db";
+import { registerRecipient } from "../../src/notifications/recipient";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 
 const clerkUserId = "user_test_ticket01_publish_20261125";
 const eventId = "evt_test_ticket01_publish_20261125";
 
 beforeAll(async () => {
+  await cleanupNotificationTestData({
+    recipientIds: [clerkUserId],
+    eventIds: [eventId],
+  });
   await registerRecipient(clerkUserId);
 });
 
 afterAll(async () => {
-  await db.orm.public.Notification.where({ recipientId: clerkUserId }).deleteAll();
-  await db.orm.public.ProductEventOutbox.where({ eventId }).deleteAll();
-  await db.orm.public.Recipient.where({ id: clerkUserId }).deleteAll();
+  await cleanupNotificationTestData({
+    recipientIds: [clerkUserId],
+    eventIds: [eventId],
+  });
 });
 
 describe("trusted Product event publishing", () => {

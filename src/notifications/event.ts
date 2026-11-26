@@ -20,48 +20,48 @@ export type InboxNotification = {
 export type EventRejectionCode =
   | "invalid_event"
   | "invalid_recipient"
-  | "unsafe_destination"
-  | "duplicate_event";
+  | "unsafe_destination";
 
 export type PublishResult =
   | { accepted: true; eventId: string }
   | { accepted: false; code: EventRejectionCode };
 
-const MAX_TITLE_LENGTH = 160;
-const MAX_MESSAGE_LENGTH = 4_000;
-const MAX_RECIPIENTS = 100;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 export function validateProductEvent(
-  input: ProductEvent,
+  input: unknown,
 ): EventRejectionCode | null {
+  if (typeof input !== "object" || input === null) {
+    return "invalid_event";
+  }
+
+  const event = input as Partial<ProductEvent>;
+
   if (
-    !input ||
-    typeof input.eventId !== "string" ||
-    input.eventId.trim().length === 0 ||
-    typeof input.eventType !== "string" ||
-    !/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/.test(input.eventType) ||
-    input.schemaVersion !== 1 ||
-    typeof input.title !== "string" ||
-    input.title.trim().length === 0 ||
-    input.title.length > MAX_TITLE_LENGTH ||
-    typeof input.message !== "string" ||
-    input.message.trim().length === 0 ||
-    input.message.length > MAX_MESSAGE_LENGTH ||
-    !Array.isArray(input.recipients) ||
-    input.recipients.length === 0 ||
-    input.recipients.length > MAX_RECIPIENTS ||
-    input.recipients.some(
-      (recipient) => typeof recipient !== "string" || recipient.trim().length === 0,
+    typeof event.eventId !== "string" ||
+    event.eventId.trim().length === 0 ||
+    typeof event.eventType !== "string" ||
+    !/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/.test(event.eventType) ||
+    event.schemaVersion !== 1 ||
+    typeof event.title !== "string" ||
+    event.title.trim().length === 0 ||
+    typeof event.message !== "string" ||
+    event.message.trim().length === 0 ||
+    !Array.isArray(event.recipients) ||
+    event.recipients.length === 0 ||
+    event.recipients.some(
+      (recipient) =>
+        typeof recipient !== "string" || recipient.trim().length === 0,
     ) ||
-    new Set(input.recipients).size !== input.recipients.length
+    new Set(event.recipients).size !== event.recipients.length
   ) {
     return "invalid_event";
   }
 
   if (
-    input.destination !== undefined &&
-    !isSafeDestination(input.destination)
+    event.destination !== undefined &&
+    (typeof event.destination !== "string" ||
+      !isSafeDestination(event.destination))
   ) {
     return "unsafe_destination";
   }

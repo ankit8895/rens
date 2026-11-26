@@ -44,11 +44,15 @@ should be committed. Migrations live under `migrations/`.
 
 ## Tests
 
-The tests run at two seams:
+The tests run at the ticket's two approved seams:
 
 - trusted publishing creates durable Notifications that its Recipient can read
 - the authenticated Inbox page shows only the verified session user's
   Notifications and rejects invalid events
+
+The route `loading.tsx` and `error.tsx` boundaries are rendered separately to
+verify those states, and a static check confirms no app entrypoint exposes the
+trusted publisher.
 
 ```bash
 npm run typecheck
@@ -59,7 +63,8 @@ npm run build
 
 Integration tests use `DATABASE_URL` from `.env.local`, create only explicitly
 named `user_test_ticket01_*` / `evt_test_ticket01_*` records, and remove those
-records after each suite. Run them against a development database only.
+records before and after each suite. Run them against a development database
+only.
 
 ## Notification publishing
 
@@ -67,3 +72,8 @@ records after each suite. Run them against a development database only.
 deliberately no browser-callable publishing endpoint. A producer calls
 `publishProductEvent` from trusted server-side code; the outbox record and
 recipient Notifications commit in one database transaction.
+
+The Inbox page is read-only while rendering. A signed-in user whose Clerk
+identity is not yet in the Recipient registry is shown an **Activate Inbox**
+form whose Server Action performs the registration, so database mutations never
+run as a render side-effect.

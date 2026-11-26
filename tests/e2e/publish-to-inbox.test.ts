@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { publishProductEvent } from "../../src/notifications/publish";
-import { db } from "../../src/prisma/db";
+import { registerRecipient } from "../../src/notifications/recipient";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 
 const session = vi.hoisted(() => ({
   userId: null as string | null,
@@ -31,16 +32,18 @@ beforeEach(() => {
   session.redirectToSignIn.mockClear();
 });
 
+beforeAll(async () => {
+  await cleanupNotificationTestData({
+    recipientIds: [alice, bob],
+    eventIds: [aliceEventId, bobEventId, plainTextEventId],
+  });
+});
+
 afterAll(async () => {
-  await db.orm.public.Notification.where((notification) =>
-    notification.recipientId.in([alice, bob]),
-  ).deleteAll();
-  await db.orm.public.ProductEventOutbox.where((event) =>
-    event.eventId.in([aliceEventId, bobEventId, plainTextEventId]),
-  ).deleteAll();
-  await db.orm.public.Recipient.where((recipient) =>
-    recipient.id.in([alice, bob]),
-  ).deleteAll();
+  await cleanupNotificationTestData({
+    recipientIds: [alice, bob],
+    eventIds: [aliceEventId, bobEventId, plainTextEventId],
+  });
 });
 
 describe("trusted publish to authenticated Inbox", () => {
@@ -50,13 +53,18 @@ describe("trusted publish to authenticated Inbox", () => {
     expect(session.redirectToSignIn).toHaveBeenCalledOnce();
   });
 
+  it("asks an unregistered signed-in user to activate their Inbox", async () => {
+    session.userId = alice;
+
+    expect(await visitInbox()).toContain("Activate your Inbox");
+  });
+
   it("shows a new Notification from trusted server-side code to its Recipient", async () => {
     session.userId = alice;
+    await registerRecipient(alice);
 
     expect(await visitInbox()).toContain("Your Inbox is empty");
 
-    // Visiting the Inbox as a verified session registers the Recipient, so the
-    // publisher accepts them without any test-only registration step.
     const result = await publishProductEvent({
       eventId: aliceEventId,
       eventType: "workspace.member_added",
@@ -79,6 +87,7 @@ describe("trusted publish to authenticated Inbox", () => {
 
   it("keeps another Recipient's Inbox out of view", async () => {
     session.userId = bob;
+    await registerRecipient(bob);
     expect(await visitInbox()).toContain("Your Inbox is empty");
 
     await publishProductEvent({
@@ -98,6 +107,7 @@ describe("trusted publish to authenticated Inbox", () => {
 
   it("renders producer content as plain text", async () => {
     session.userId = alice;
+    await registerRecipient(alice);
 
     await publishProductEvent({
       eventId: plainTextEventId,
