@@ -15,8 +15,7 @@ export async function registerRecipient(clerkUserId: string): Promise<void> {
 export async function isRecipientRegistered(
   clerkUserId: string,
 ): Promise<boolean> {
-  const recipient = await db.orm.public.Recipient
-    .select("id")
+  const recipient = await db.orm.public.Recipient.select("id")
     .where({ id: clerkUserId })
     .first();
 

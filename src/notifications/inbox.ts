@@ -5,8 +5,14 @@ import type { InboxNotification } from "./event";
 export async function getInboxForRecipient(
   clerkUserId: string,
 ): Promise<InboxNotification[]> {
-  const rows = await db.orm.public.Notification
-    .select("id", "eventId", "title", "message", "destination", "createdAt")
+  const rows = await db.orm.public.Notification.select(
+    "id",
+    "eventId",
+    "title",
+    "message",
+    "destination",
+    "createdAt",
+  )
     .where({ recipientId: clerkUserId })
     .orderBy((notification) => notification.createdAt.desc())
     .all();

@@ -15,8 +15,7 @@ export async function publishProductEvent(
   }
 
   const outcome = await db.transaction(async (tx) => {
-    const recipients = await tx.orm.public.Recipient
-      .select("id")
+    const recipients = await tx.orm.public.Recipient.select("id")
       .where((recipient) => recipient.id.in(event.recipients))
       .all();
 
