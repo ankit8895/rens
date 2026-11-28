@@ -1,0 +1,30 @@
+// use prisma-8
+
+model Recipient {
+  id            String         @id
+  notifications Notification[]
+  createdAt     DateTime       @default(now()) @onCreate(now())
+}
+
+model ProductEventOutbox {
+  eventId       String         @id
+  eventType     String
+  schemaVersion Int
+  acceptedAt    DateTime       @default(now()) @onCreate(now())
+  notifications Notification[]
+}
+
+model Notification {
+  id          Int               @id @default(autoincrement())
+  recipientId String
+  recipient   Recipient         @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  eventId     String
+  event       ProductEventOutbox @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  title       String
+  message     String
+  destination String?
+  createdAt   DateTime          @default(now()) @onCreate(now())
+
+  @@unique([recipientId, eventId])
+  @@index([recipientId, createdAt])
+}

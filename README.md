@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rens
 
-## Getting Started
+An authenticated Next.js application that delivers trusted product events to an
+in-app notification Inbox.
 
-First, run the development server:
+## Prerequisites
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Node.js 24.11 or newer (required by Prisma ORM 8)
+- A PostgreSQL 15+ database, such as Prisma Postgres
+- A Clerk development application
+
+Create `.env.local` (ignored by Git) with:
+
+```env
+DATABASE_URL="postgresql://..."
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
+CLERK_SECRET_KEY="sk_test_..."
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run contract:emit
+npm run db:migrate
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000](http://localhost:3000), create an account, and use
+the **Inbox** link in the navigation.
 
-## Learn More
+### Schema changes
 
-To learn more about Next.js, take a look at the following resources:
+Edit `src/prisma/contract.prisma`, then run:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run contract:emit
+npm run db:migrate
+npm run db:verify
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`src/prisma/contract.json` and `src/prisma/contract.d.ts` are generated and
+should be committed. Migrations live under `migrations/`.
 
-## Deploy on Vercel
+## Tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The tests run at the ticket's two approved seams:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- trusted publishing creates durable Notifications that its Recipient can read
+- the authenticated Inbox page shows only the verified session user's
+  Notifications and rejects invalid events
+
+The route `loading.tsx` and `error.tsx` boundaries are rendered separately to
+verify those states, and a static check confirms no app entrypoint exposes the
+trusted publisher.
+
+```bash
+npm run typecheck
+npm run test
+npm run lint
+npm run build
+```
+
+Integration tests use `DATABASE_URL` from `.env.local`, create only explicitly
+named `user_test_ticket01_*` / `evt_test_ticket01_*` records, and remove those
+records before and after each suite. Run them against a development database
+only.
+
+## Notification publishing
+
+`src/notifications/publish.ts` is the server-only producer interface. There is
+deliberately no browser-callable publishing endpoint. A producer calls
+`publishProductEvent` from trusted server-side code; the outbox record and
+recipient Notifications commit in one database transaction.
+
+The Inbox page is read-only while rendering. A signed-in user whose Clerk
+identity is not yet in the Recipient registry is shown an **Activate Inbox**
+form whose Server Action performs the registration, so database mutations never
+run as a render side-effect.
