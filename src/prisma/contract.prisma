@@ -1,17 +1,43 @@
 // use prisma-8
 
 model Recipient {
-  id            String         @id
+  id            String                  @id
   notifications Notification[]
-  createdAt     DateTime       @default(now()) @onCreate(now())
+  createdAt     DateTime                @default(now()) @onCreate(now())
 }
 
 model ProductEventOutbox {
-  eventId       String         @id
-  eventType     String
-  schemaVersion Int
-  acceptedAt    DateTime       @default(now()) @onCreate(now())
-  notifications Notification[]
+  eventId          String                  @id
+  eventType        String
+  schemaVersion    Int
+  acceptedAt       DateTime                @default(now()) @onCreate(now())
+  envelopeDigest   String?
+  digestKeyVersion Int?
+  status           String                  @default("pending")
+  title            String?
+  message          String?
+  destination      String?
+  completedAt      DateTime?
+  notifications    Notification[]
+  deliveries       EventRecipientDelivery[]
+}
+
+model EventRecipientDelivery {
+  id            Int                @id @default(autoincrement())
+  eventId       String
+  event         ProductEventOutbox @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  recipientId   String
+  status        String             @default("pending")
+  attempts      Int                @default(0)
+  nextAttemptAt DateTime           @default(now()) @onCreate(now())
+  lastErrorCode String?
+  deliveredAt   DateTime?
+  createdAt     DateTime           @default(now()) @onCreate(now())
+  updatedAt     DateTime           @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@unique([eventId, recipientId])
+  @@index([recipientId])
+  @@index([status, nextAttemptAt])
 }
 
 model Notification {

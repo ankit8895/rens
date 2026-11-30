@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { processNotificationDeliveries } from "../../src/notifications/delivery";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
@@ -76,6 +77,7 @@ describe("trusted publish to authenticated Inbox", () => {
     });
 
     expect(result).toEqual({ accepted: true, eventId: aliceEventId });
+    await processNotificationDeliveries();
 
     const html = await visitInbox();
 
@@ -98,6 +100,7 @@ describe("trusted publish to authenticated Inbox", () => {
       title: "Only for Alice",
       message: "Alice is the only Recipient of this Notification.",
     });
+    await processNotificationDeliveries();
 
     const html = await visitInbox();
 
@@ -117,6 +120,7 @@ describe("trusted publish to authenticated Inbox", () => {
       title: "<script>alert('title')</script>",
       message: "<strong>message</strong>",
     });
+    await processNotificationDeliveries();
 
     const html = await visitInbox();
 

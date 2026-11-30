@@ -44,9 +44,19 @@ should be committed. Migrations live under `migrations/`.
 
 ## Tests
 
-The tests run at the ticket's two approved seams:
+The tests run at the ticket's approved seams:
 
-- trusted publishing creates durable Notifications that its Recipient can read
+- trusted publishing durably accepts an event and the delivery pass creates one
+  Notification per Recipient, which that Recipient can read
+- an exact retry is a no-op and reuse of an event ID with changed content is a
+  conflict
+- illegal envelopes (duplicate/empty recipients, oversize content, too many
+  recipients) are rejected before acceptance
+- each event-recipient pair is processed independently, with transient retries,
+  backoff, and terminal permanent failures; an event completes only when every
+  Recipient has a durable Notification or a terminal outcome
+- the durable deduplication record is a keyed digest with no recipients or
+  content
 - the authenticated Inbox page shows only the verified session user's
   Notifications and rejects invalid events
 
@@ -62,7 +72,7 @@ npm run build
 ```
 
 Integration tests use `DATABASE_URL` from `.env.local`, create only explicitly
-named `user_test_ticket01_*` / `evt_test_ticket01_*` records, and remove those
+named `user_test_ticket0*_*` / `evt_test_ticket0*_*` records, and remove those
 records before and after each suite. Run them against a development database
 only.
 
@@ -70,8 +80,31 @@ only.
 
 `src/notifications/publish.ts` is the server-only producer interface. There is
 deliberately no browser-callable publishing endpoint. A producer calls
-`publishProductEvent` from trusted server-side code; the outbox record and
-recipient Notifications commit in one database transaction.
+`publishProductEvent` from trusted server-side code. Acceptance is durable and
+synchronous: the event outbox record and one pending `EventRecipientDelivery`
+per Recipient commit in a single database transaction. An exact retry (same
+event ID, same recipients and content) is a no-op; reusing an event ID with
+different recipients or content is rejected as `conflicting_event`.
+
+Delivery is asynchronous. `src/notifications/delivery.ts` exposes
+`processNotificationDeliveries`, which claims due event-recipient pairs (with a
+lease so concurrent workers do not double-process), writes each Recipient's
+Notification, backs off transient failures, records permanent failures as
+terminal, and marks an event complete only when every Recipient has a durable
+Notification or a terminal outcome. Recipients are processed independently: one
+failure never blocks the others. Once an event completes with no terminal
+failures, its raw title and message are discarded; only the keyed,
+non-reversible envelope digest and the event identity remain. An event that
+completed with a terminal failure keeps its content so later operator redrive
+can re-deliver it.
+
+Run the pass from a scheduled worker or a process manager, for example every few
+seconds:
+
+```ts
+import { processNotificationDeliveries } from "@/src/notifications/delivery";
+await processNotificationDeliveries();
+```
 
 The Inbox page is read-only while rendering. A signed-in user whose Clerk
 identity is not yet in the Recipient registry is shown an **Activate Inbox**

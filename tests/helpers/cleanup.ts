@@ -7,6 +7,18 @@ export async function cleanupNotificationTestData({
   recipientIds: string[];
   eventIds: string[];
 }): Promise<void> {
+  if (eventIds.length > 0) {
+    await db.orm.public.EventRecipientDelivery
+      .where((delivery) => delivery.eventId.in(eventIds))
+      .deleteAll();
+  }
+
+  if (recipientIds.length > 0) {
+    await db.orm.public.EventRecipientDelivery
+      .where((delivery) => delivery.recipientId.in(recipientIds))
+      .deleteAll();
+  }
+
   if (recipientIds.length > 0) {
     await db.orm.public.Notification
       .where((notification) => notification.recipientId.in(recipientIds))

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2527013e7303d8970c4848951fd06ca1f0ef5f7923cba98563618394ec39b4ed'>;
+  StorageHashBase<'9d5f7a61adb8275b51e8e52579ce7ccb6813807d3c76629bb6ca07355c2e949c'>;
 export type ExecutionHash =
-  ExecutionHashBase<'ffb56809ace669ed58b084a59bcd44c62106de577779bebbc288ea9aaf4cb772'>;
+  ExecutionHashBase<'2251076c28a383ffa83c0a4d2c9448355cb68ef33a00c194e48632088df242b7'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -304,6 +304,20 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_EventRecipientDelivery = {
+    attempts: FieldOutputTypes['public']['EventRecipientDelivery']['attempts'];
+    createdAt: FieldOutputTypes['public']['EventRecipientDelivery']['createdAt'];
+    deliveredAt: FieldOutputTypes['public']['EventRecipientDelivery']['deliveredAt'];
+    eventId: FieldOutputTypes['public']['EventRecipientDelivery']['eventId'];
+    id: FieldOutputTypes['public']['EventRecipientDelivery']['id'];
+    lastErrorCode: FieldOutputTypes['public']['EventRecipientDelivery']['lastErrorCode'];
+    nextAttemptAt: FieldOutputTypes['public']['EventRecipientDelivery']['nextAttemptAt'];
+    recipientId: FieldOutputTypes['public']['EventRecipientDelivery']['recipientId'];
+    status: FieldOutputTypes['public']['EventRecipientDelivery']['status'];
+    updatedAt: FieldOutputTypes['public']['EventRecipientDelivery']['updatedAt'];
+    event: public_ProductEventOutbox;
+    readonly [RelationKeys]?: 'event';
+  };
   export type public_Notification = {
     createdAt: FieldOutputTypes['public']['Notification']['createdAt'];
     destination: FieldOutputTypes['public']['Notification']['destination'];
@@ -318,11 +332,19 @@ export namespace Models {
   };
   export type public_ProductEventOutbox = {
     acceptedAt: FieldOutputTypes['public']['ProductEventOutbox']['acceptedAt'];
+    completedAt: FieldOutputTypes['public']['ProductEventOutbox']['completedAt'];
+    destination: FieldOutputTypes['public']['ProductEventOutbox']['destination'];
+    digestKeyVersion: FieldOutputTypes['public']['ProductEventOutbox']['digestKeyVersion'];
+    envelopeDigest: FieldOutputTypes['public']['ProductEventOutbox']['envelopeDigest'];
     eventId: FieldOutputTypes['public']['ProductEventOutbox']['eventId'];
     eventType: FieldOutputTypes['public']['ProductEventOutbox']['eventType'];
+    message: FieldOutputTypes['public']['ProductEventOutbox']['message'];
     schemaVersion: FieldOutputTypes['public']['ProductEventOutbox']['schemaVersion'];
+    status: FieldOutputTypes['public']['ProductEventOutbox']['status'];
+    title: FieldOutputTypes['public']['ProductEventOutbox']['title'];
+    deliveries: public_EventRecipientDelivery[];
     notifications: public_Notification[];
-    readonly [RelationKeys]?: 'notifications';
+    readonly [RelationKeys]?: 'deliveries' | 'notifications';
   };
   export type public_Recipient = {
     createdAt: FieldOutputTypes['public']['Recipient']['createdAt'];
@@ -334,6 +356,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    EventRecipientDelivery: Models.public_EventRecipientDelivery;
     Notification: Models.public_Notification;
     ProductEventOutbox: Models.public_ProductEventOutbox;
     Recipient: Models.public_Recipient;
@@ -358,6 +381,125 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly EventRecipientDelivery: {
+              columns: {
+                readonly attempts: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly deliveredAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly eventId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly lastErrorCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly nextAttemptAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly recipientId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'pending'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['eventId', 'recipientId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'EventRecipientDelivery_eventId_idx_6a266d47';
+                  readonly prefix: 'EventRecipientDelivery_eventId_idx';
+                  readonly columns: readonly ['eventId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'EventRecipientDelivery_recipientId_idx_c9527cf8';
+                  readonly prefix: 'EventRecipientDelivery_recipientId_idx';
+                  readonly columns: readonly ['recipientId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615';
+                  readonly prefix: 'EventRecipientDelivery_status_nextAttemptAt_idx';
+                  readonly columns: readonly ['status', 'nextAttemptAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'EventRecipientDelivery';
+                    readonly columns: readonly ['eventId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ProductEventOutbox';
+                    readonly columns: readonly ['eventId'];
+                  };
+                },
+              ];
+            };
             readonly Notification: {
               columns: {
                 readonly createdAt: {
@@ -468,6 +610,31 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly completedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly destination: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly digestKeyVersion: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly envelopeDigest: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly eventId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -480,10 +647,32 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly message: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly schemaVersion: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'pending'>;
+                  };
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
               };
@@ -525,6 +714,10 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly EventRecipientDelivery: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'EventRecipientDelivery';
+    };
     readonly Notification: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Notification';
@@ -539,6 +732,96 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly EventRecipientDelivery: {
+            readonly fields: {
+              readonly attempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deliveredAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly eventId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lastErrorCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nextAttemptAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly recipientId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly event: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ProductEventOutbox';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['eventId'];
+                  readonly targetFields: readonly ['eventId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'EventRecipientDelivery';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly attempts: { readonly column: 'attempts' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly deliveredAt: { readonly column: 'deliveredAt' };
+                readonly eventId: { readonly column: 'eventId' };
+                readonly id: { readonly column: 'id' };
+                readonly lastErrorCode: { readonly column: 'lastErrorCode' };
+                readonly nextAttemptAt: { readonly column: 'nextAttemptAt' };
+                readonly recipientId: { readonly column: 'recipientId' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly Notification: {
             readonly fields: {
               readonly createdAt: {
@@ -624,6 +907,26 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly completedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly destination: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly digestKeyVersion: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly envelopeDigest: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly eventId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -632,12 +935,35 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly message: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly schemaVersion: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly title: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
             };
             readonly relations: {
+              readonly deliveries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EventRecipientDelivery';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['eventId'];
+                  readonly targetFields: readonly ['eventId'];
+                };
+              };
               readonly notifications: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -655,9 +981,16 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly acceptedAt: { readonly column: 'acceptedAt' };
+                readonly completedAt: { readonly column: 'completedAt' };
+                readonly destination: { readonly column: 'destination' };
+                readonly digestKeyVersion: { readonly column: 'digestKeyVersion' };
+                readonly envelopeDigest: { readonly column: 'envelopeDigest' };
                 readonly eventId: { readonly column: 'eventId' };
                 readonly eventType: { readonly column: 'eventType' };
+                readonly message: { readonly column: 'message' };
                 readonly schemaVersion: { readonly column: 'schemaVersion' };
+                readonly status: { readonly column: 'status' };
+                readonly title: { readonly column: 'title' };
               };
             };
           };
@@ -738,6 +1071,47 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'EventRecipientDelivery';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'EventRecipientDelivery';
+            readonly field: 'nextAttemptAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'EventRecipientDelivery';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: {
             readonly id: 'timestampNow';

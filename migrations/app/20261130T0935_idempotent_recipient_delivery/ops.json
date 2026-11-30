@@ -1,0 +1,777 @@
+[
+  {
+    "id": "table.EventRecipientDelivery",
+    "label": "Create table \"EventRecipientDelivery\"",
+    "summary": "Creates table \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"EventRecipientDelivery\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"EventRecipientDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"EventRecipientDelivery\"",
+        "sql": "CREATE TABLE \"public\".\"EventRecipientDelivery\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"deliveredAt\" timestamptz(3),\n  \"eventId\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"lastErrorCode\" text,\n  \"nextAttemptAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"recipientId\" text NOT NULL,\n  \"status\" text DEFAULT 'pending' NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"EventRecipientDelivery\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"EventRecipientDelivery\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.completedAt",
+    "label": "Add column \"completedAt\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "completedAt",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"completedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "completedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"completedAt\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"completedAt\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"completedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"completedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "completedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"completedAt\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"completedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "completedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.destination",
+    "label": "Add column \"destination\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "destination",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"destination\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "destination"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"destination\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"destination\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"destination\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"destination\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "destination"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"destination\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"destination\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "destination",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.digestKeyVersion",
+    "label": "Add column \"digestKeyVersion\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "digestKeyVersion",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"digestKeyVersion\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "digestKeyVersion"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"digestKeyVersion\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"digestKeyVersion\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"digestKeyVersion\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"digestKeyVersion\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "digestKeyVersion"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"digestKeyVersion\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"digestKeyVersion\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "digestKeyVersion",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.envelopeDigest",
+    "label": "Add column \"envelopeDigest\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "envelopeDigest",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"envelopeDigest\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "envelopeDigest"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"envelopeDigest\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"envelopeDigest\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"envelopeDigest\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"envelopeDigest\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "envelopeDigest"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"envelopeDigest\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"envelopeDigest\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "envelopeDigest",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.message",
+    "label": "Add column \"message\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "message",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"message\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "message"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"message\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"message\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"message\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"message\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "message"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"message\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"message\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "message",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.status",
+    "label": "Add column \"status\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "status",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"status\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "status"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"status\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"status\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"status\" text DEFAULT 'pending' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"status\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "status"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"status\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"status\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "status",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"status\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "status",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductEventOutbox.title",
+    "label": "Add column \"title\" to \"ProductEventOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "title",
+        "table": "ProductEventOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"title\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "title"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"title\" on \"ProductEventOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"title\"",
+        "sql": "ALTER TABLE \"public\".\"ProductEventOutbox\" ADD COLUMN \"title\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"title\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "title"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"title\" on \"ProductEventOutbox\""
+        }
+      },
+      {
+        "description": "verify column \"title\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductEventOutbox",
+          "title",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.EventRecipientDelivery.EventRecipientDelivery_eventId_recipientId_key",
+    "label": "Add unique constraint on \"EventRecipientDelivery\" (eventId, recipientId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "EventRecipientDelivery_eventId_recipientId_key",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"EventRecipientDelivery_eventId_recipientId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_eventId_recipientId_key",
+          "public",
+          "\"public\".\"EventRecipientDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"EventRecipientDelivery_eventId_recipientId_key\" on \"EventRecipientDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"EventRecipientDelivery_eventId_recipientId_key\"",
+        "sql": "ALTER TABLE \"public\".\"EventRecipientDelivery\" ADD CONSTRAINT \"EventRecipientDelivery_eventId_recipientId_key\" UNIQUE (\"eventId\", \"recipientId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"EventRecipientDelivery_eventId_recipientId_key\" exists on (eventId, recipientId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_eventId_recipientId_key",
+          "public",
+          "\"public\".\"EventRecipientDelivery\"",
+          "u",
+          "[\"eventId\",\"recipientId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.EventRecipientDelivery.EventRecipientDelivery_eventId_idx_6a266d47",
+    "label": "Create index \"EventRecipientDelivery_eventId_idx_6a266d47\" on \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "EventRecipientDelivery_eventId_idx_6a266d47",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EventRecipientDelivery_eventId_idx_6a266d47\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_eventId_idx_6a266d47\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"EventRecipientDelivery_eventId_idx_6a266d47\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EventRecipientDelivery_eventId_idx_6a266d47\"",
+        "sql": "CREATE INDEX \"EventRecipientDelivery_eventId_idx_6a266d47\" ON \"public\".\"EventRecipientDelivery\" (\"eventId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EventRecipientDelivery_eventId_idx_6a266d47\" exists on \"EventRecipientDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_eventId_idx_6a266d47\"",
+          "i",
+          "I",
+          "\"public\".\"EventRecipientDelivery\"",
+          "btree",
+          "[\"eventId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.EventRecipientDelivery.EventRecipientDelivery_recipientId_idx_c9527cf8",
+    "label": "Create index \"EventRecipientDelivery_recipientId_idx_c9527cf8\" on \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "EventRecipientDelivery_recipientId_idx_c9527cf8",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EventRecipientDelivery_recipientId_idx_c9527cf8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_recipientId_idx_c9527cf8\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"EventRecipientDelivery_recipientId_idx_c9527cf8\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EventRecipientDelivery_recipientId_idx_c9527cf8\"",
+        "sql": "CREATE INDEX \"EventRecipientDelivery_recipientId_idx_c9527cf8\" ON \"public\".\"EventRecipientDelivery\" (\"recipientId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EventRecipientDelivery_recipientId_idx_c9527cf8\" exists on \"EventRecipientDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_recipientId_idx_c9527cf8\"",
+          "i",
+          "I",
+          "\"public\".\"EventRecipientDelivery\"",
+          "btree",
+          "[\"recipientId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.EventRecipientDelivery.EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615",
+    "label": "Create index \"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\" on \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\"",
+        "sql": "CREATE INDEX \"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\" ON \"public\".\"EventRecipientDelivery\" (\"status\", \"nextAttemptAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\" exists on \"EventRecipientDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_status_nextAttemptAt_idx_8ba20615\"",
+          "i",
+          "I",
+          "\"public\".\"EventRecipientDelivery\"",
+          "btree",
+          "[\"status\",\"nextAttemptAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.EventRecipientDelivery.EventRecipientDelivery_eventId_fkey",
+    "label": "Add foreign key \"EventRecipientDelivery_eventId_fkey\" on \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "EventRecipientDelivery_eventId_fkey",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"EventRecipientDelivery_eventId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_eventId_fkey",
+          "public",
+          "\"public\".\"EventRecipientDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"EventRecipientDelivery_eventId_fkey\" on \"EventRecipientDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"EventRecipientDelivery_eventId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"EventRecipientDelivery\"\nADD CONSTRAINT \"EventRecipientDelivery_eventId_fkey\"\nFOREIGN KEY (\"eventId\")\nREFERENCES \"public\".\"ProductEventOutbox\" (\"eventId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"EventRecipientDelivery_eventId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_eventId_fkey",
+          "public",
+          "\"public\".\"EventRecipientDelivery\"",
+          "f",
+          "[\"eventId\"]",
+          "\"public\".\"ProductEventOutbox\"",
+          "[\"eventId\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.EventRecipientDelivery.EventRecipientDelivery_recipientId_fkey",
+    "label": "Add foreign key \"EventRecipientDelivery_recipientId_fkey\" on \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "EventRecipientDelivery_recipientId_fkey",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"EventRecipientDelivery_recipientId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_recipientId_fkey",
+          "public",
+          "\"public\".\"EventRecipientDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"EventRecipientDelivery_recipientId_fkey\" on \"EventRecipientDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"EventRecipientDelivery_recipientId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"EventRecipientDelivery\"\nADD CONSTRAINT \"EventRecipientDelivery_recipientId_fkey\"\nFOREIGN KEY (\"recipientId\")\nREFERENCES \"public\".\"Recipient\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"EventRecipientDelivery_recipientId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_recipientId_fkey",
+          "public",
+          "\"public\".\"EventRecipientDelivery\"",
+          "f",
+          "[\"recipientId\"]",
+          "\"public\".\"Recipient\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]
