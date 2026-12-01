@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { processNotificationDeliveries } from "../../src/notifications/delivery";
 import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
@@ -23,6 +24,7 @@ beforeAll(async () => {
     title: "A teammate joined",
     message: "A new teammate joined your workspace.",
   });
+  await processNotificationDeliveries();
 });
 
 afterAll(async () => {

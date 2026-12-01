@@ -24,6 +24,18 @@ _Avoid_: Target user
 A durable record of accepted product-event work awaiting notification processing, committed atomically with the producer's change or through the producer's own durable handoff.
 _Avoid_: Queue (for the durable acceptance record)
 
+**Delivery**:
+The durable unit of work for one Recipient of one accepted Product event: an event–recipient pair that is pending, delivered, or terminal. Its state decides whether the Recipient's Notification has been created and whether the event is complete.
+_Avoid_: Job, message (for the durable event–recipient work record)
+
+**Claim**:
+A short lease a delivery worker takes on a due pending Delivery so that concurrent workers do not process the same event–recipient pair twice.
+_Avoid_: Lock (for the time-bounded worker reservation)
+
+**Settle**:
+To mark an accepted Product event complete once every one of its Deliveries has reached a durable Notification or a terminal failure.
+_Avoid_: Finish, close (for event completion)
+
 **Tombstone**:
 A minimal, retained marker for a deleted Clerk user ID that prevents pending or retried work from recreating that user's inbox.
 _Avoid_: Deleted account record

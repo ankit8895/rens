@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { processNotificationDeliveries } from "../../src/notifications/delivery";
 import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
@@ -37,6 +38,7 @@ describe("trusted Product event publishing", () => {
     const result = await publishProductEvent(event);
 
     expect(result).toEqual({ accepted: true, eventId });
+    await processNotificationDeliveries();
     await expect(getInboxForRecipient(clerkUserId)).resolves.toContainEqual(
       expect.objectContaining({
         eventId,

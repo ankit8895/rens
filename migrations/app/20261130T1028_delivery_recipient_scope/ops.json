@@ -1,0 +1,52 @@
+[
+  {
+    "id": "dropConstraint.EventRecipientDelivery.EventRecipientDelivery_recipientId_fkey",
+    "label": "Drop constraint \"EventRecipientDelivery_recipientId_fkey\" on \"EventRecipientDelivery\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "EventRecipientDelivery_recipientId_fkey",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"EventRecipientDelivery_recipientId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_recipientId_fkey",
+          "public",
+          "\"public\".\"EventRecipientDelivery\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"EventRecipientDelivery_recipientId_fkey\" on \"EventRecipientDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"EventRecipientDelivery_recipientId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"EventRecipientDelivery\" DROP CONSTRAINT \"EventRecipientDelivery_recipientId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"EventRecipientDelivery_recipientId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventRecipientDelivery_recipientId_fkey",
+          "public",
+          "\"public\".\"EventRecipientDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"EventRecipientDelivery_recipientId_fkey\" on \"EventRecipientDelivery\""
+        }
+      }
+    ]
+  }
+]
