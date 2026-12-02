@@ -130,9 +130,9 @@ they perform no authorization of their own.
   one Notification's read state only if it belongs to that Recipient; a
   Notification from another Inbox reports `changed: false`. The latest
   committed change wins when sessions race.
-- `markAllNotificationsRead(userId)` marks every Notification created before a
-  **server-side cutoff** read, so activity that arrives while the backlog is
-  being cleared stays unread.
+- `markAllNotificationsRead(userId)` marks every Notification created at or
+  before a **server-side cutoff** read, so activity that arrives while the
+  backlog is being cleared stays unread.
 
 `app/inbox/actions.ts` exposes those as Server Actions, deriving the owner from
 `auth()` and ignoring any client-supplied identity. `app/inbox/page.tsx` renders

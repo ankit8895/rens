@@ -19,7 +19,7 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-import InboxPage from "../../app/inbox/page";
+import { InboxContent } from "../../app/inbox/page";
 
 const recipient = "user_test_ticket03_page_20261202";
 const eventIdPrefix = "evt_test_ticket03_page_20261202";
@@ -30,7 +30,7 @@ async function visit(
   searchParams: Record<string, string> = {},
 ): Promise<string> {
   return renderToStaticMarkup(
-    await InboxPage({ searchParams: Promise.resolve(searchParams) }),
+    await InboxContent({ searchParams: Promise.resolve(searchParams) }),
   );
 }
 
@@ -113,14 +113,34 @@ describe("Inbox browsing UI", () => {
     expect(second).not.toContain("Older notifications");
   });
 
-  it("renders destination links without changing read state", async () => {
-    const before = (await getInbox(recipient, {})).unreadCount;
+  it("renders a destination link without changing read state", async () => {
+    const destinationRecipient = "user_test_ticket03_page_dest_20261202";
+    const destinationPrefix = `${eventIdPrefix}_dest`;
+    await cleanupSeededNotifications({
+      eventIdPrefixes: [destinationPrefix],
+      recipientIds: [destinationRecipient],
+    });
+    await seedNotifications({
+      recipientId: destinationRecipient,
+      count: 1,
+      eventIdPrefix: destinationPrefix,
+      createdAt: new Date("2026-11-01T08:00:00.000Z"),
+      destination: "/workspace/members",
+    });
 
+    session.userId = destinationRecipient;
+    const before = (await getInbox(destinationRecipient, {})).unreadCount;
     const html = await visit();
-    const readAfterRender = (html.match(/data-read-state="read"/g) ?? []).length;
-    expect(readAfterRender).toBe(5);
 
-    expect((await getInbox(recipient, {})).unreadCount).toBe(before);
+    expect(html).toContain('href="/workspace/members"');
+    // Following it is a navigation, not a mutation: the item is still unread.
+    expect(html).toContain('data-read-state="unread"');
+    expect((await getInbox(destinationRecipient, {})).unreadCount).toBe(before);
+
+    await cleanupSeededNotifications({
+      eventIdPrefixes: [destinationPrefix],
+      recipientIds: [destinationRecipient],
+    });
   });
 });
 

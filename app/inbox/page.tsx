@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import { Suspense } from "react";
 import { getInbox, type InboxFilter } from "@/src/notifications/inbox";
 import { isRecipientRegistered } from "@/src/notifications/recipient";
 import { ensureRecipientRegistered } from "./actions";
@@ -8,11 +9,41 @@ function inboxFilter(value: string | string[] | undefined): InboxFilter {
   return value === "unread" ? "unread" : "all";
 }
 
-export default async function InboxPage({
+/**
+ * The URL-independent App Shell. With `partialPrefetching`, awaiting
+ * `searchParams` at the page top would tie the shell to one URL, so the
+ * URL-reading work lives in `InboxContent` behind a Suspense boundary.
+ */
+export default function InboxPage({ searchParams }: PageProps<"/inbox">) {
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
+      <h1 className="text-2xl font-semibold tracking-tight text-black dark:text-zinc-50">
+        Inbox
+      </h1>
+      <Suspense
+        fallback={
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-6 text-sm text-zinc-600 dark:text-zinc-400"
+          >
+            Loading your Inbox…
+          </p>
+        }
+      >
+        <InboxContent searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+/**
+ * The per-request, per-URL part of the route: it reads the verified session and
+ * the URL's `filter`/`cursor`. Must stay inside the page's Suspense boundary.
+ */
+export async function InboxContent({
   searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+}: Pick<PageProps<"/inbox">, "searchParams">) {
   const { userId, redirectToSignIn } = await auth();
 
   if (!userId) {
@@ -29,23 +60,15 @@ export default async function InboxPage({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-black dark:text-zinc-50">
-          Inbox
-        </h1>
-        <p
-          aria-live="polite"
-          className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
-        >
-          {inbox.unreadCount} unread
-        </p>
-      </div>
+    <>
+      <p
+        aria-live="polite"
+        className="mt-1 text-sm font-medium text-zinc-700 dark:text-zinc-300"
+      >
+        {inbox.unreadCount} unread
+      </p>
       {registered ? (
-        <InboxList
-          inbox={inbox}
-          filter={filter}
-        />
+        <InboxList inbox={inbox} filter={filter} />
       ) : (
         <form action={ensureRecipientRegistered} className="mt-6">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -59,6 +82,6 @@ export default async function InboxPage({
           </button>
         </form>
       )}
-    </main>
+    </>
   );
 }

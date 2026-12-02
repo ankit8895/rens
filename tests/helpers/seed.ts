@@ -10,8 +10,9 @@ import { db } from "../../src/prisma/db";
  * the oldest, or `readIndexes` to name exact rows — useful for putting unread
  * rows beyond the first page so "filter before paginate" is observable.
  *
- * Rows are tagged with a product event type no test reads, and cleaned up by
- * `cleanupSeededNotifications` through the event-ID prefix.
+ * `readOldest`/`readIndexes` choose the read rows. Rows are tagged with a
+ * product event type no test reads; `cleanupSeededNotifications` removes them by
+ * event-ID prefix and Recipient.
  */
 export async function seedNotifications({
   recipientId,
@@ -20,6 +21,7 @@ export async function seedNotifications({
   createdAt,
   readOldest = 0,
   readIndexes,
+  destination = null,
 }: {
   recipientId: string;
   count: number;
@@ -27,7 +29,8 @@ export async function seedNotifications({
   createdAt: Date;
   readOldest?: number;
   readIndexes?: number[];
-}): Promise<string[]> {
+  destination?: string | null;
+}): Promise<void> {
   await db.orm.public.Recipient.upsert({
     create: { id: recipientId },
     update: {},
@@ -59,11 +62,9 @@ export async function seedNotifications({
       eventId,
       title: `Seeded notification ${index}`,
       message: `Seeded message ${index}`,
-      destination: null,
+      destination,
       createdAt,
       readAt: readSet(index) ? createdAt : null,
     })),
   );
-
-  return eventIds;
 }
