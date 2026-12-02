@@ -58,12 +58,12 @@ describe("Inbox newest-first browsing", () => {
     const { notifications } = await getInbox(recipient, {});
 
     // Every seed row shares one timestamp, so only the tie-breaker decides.
-    // Repeating the read must return the same order — pagination is stable.
-    const again = await getInbox(recipient, {});
-
-    expect(notifications.map((n) => n.id)).toEqual(
-      again.notifications.map((n) => n.id),
-    );
+    // Seeding created them in ascending ID order, so newest-first means IDs
+    // strictly descend. This holds independently of re-querying, only if the
+    // tie-breaker is `id DESC`.
+    const ids = notifications.map((n) => n.id);
+    expect(ids).toEqual([...ids].sort((a, b) => b - a));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("orders a newer Notification ahead of an older one", async () => {
