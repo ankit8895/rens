@@ -6,6 +6,7 @@ import {
 } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense } from "react";
+import { InboxNavBadge } from "./inbox-nav-badge";
 
 export function SiteNav() {
   return (
@@ -31,6 +32,9 @@ export function SiteNav() {
                     className="inline-flex min-h-6 items-center rounded-md px-2 text-sm font-medium text-zinc-700 hover:bg-black/[.04] dark:text-zinc-300 dark:hover:bg-white/[.08]"
                   >
                     Inbox
+                    <Suspense fallback={null}>
+                      <InboxNavBadge />
+                    </Suspense>
                   </Link>
                 </li>
                 <li>

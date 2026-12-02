@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'9d5f7a61adb8275b51e8e52579ce7ccb6813807d3c76629bb6ca07355c2e949c'>;
+  StorageHashBase<'6ca685315521f5e4674f38c17f4ac86db468675ab5c2e65d7427e4da158491f2'>;
 export type ExecutionHash =
   ExecutionHashBase<'2251076c28a383ffa83c0a4d2c9448355cb68ef33a00c194e48632088df242b7'>;
 export type ProfileHash =
@@ -324,6 +324,7 @@ export namespace Models {
     eventId: FieldOutputTypes['public']['Notification']['eventId'];
     id: FieldOutputTypes['public']['Notification']['id'];
     message: FieldOutputTypes['public']['Notification']['message'];
+    readAt: FieldOutputTypes['public']['Notification']['readAt'];
     recipientId: FieldOutputTypes['public']['Notification']['recipientId'];
     title: FieldOutputTypes['public']['Notification']['title'];
     event: public_ProductEventOutbox;
@@ -538,6 +539,13 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly readAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
                 readonly recipientId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -570,6 +578,12 @@ type ContractBase = Omit<
                   readonly name: 'Notification_recipientId_idx_c9527cf8';
                   readonly prefix: 'Notification_recipientId_idx';
                   readonly columns: readonly ['recipientId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_recipientId_readAt_idx_51a86344';
+                  readonly prefix: 'Notification_recipientId_readAt_idx';
+                  readonly columns: readonly ['recipientId', 'readAt'];
                   readonly unique: false;
                 },
               ];
@@ -848,6 +862,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly readAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly recipientId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -892,6 +914,7 @@ type ContractBase = Omit<
                 readonly eventId: { readonly column: 'eventId' };
                 readonly id: { readonly column: 'id' };
                 readonly message: { readonly column: 'message' };
+                readonly readAt: { readonly column: 'readAt' };
                 readonly recipientId: { readonly column: 'recipientId' };
                 readonly title: { readonly column: 'title' };
               };

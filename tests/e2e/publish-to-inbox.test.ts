@@ -25,7 +25,9 @@ const bobEventId = "evt_test_ticket01_e2e_bob_20261125";
 const plainTextEventId = "evt_test_ticket01_e2e_plain_text_20261125";
 
 async function visitInbox(): Promise<string> {
-  return renderToStaticMarkup(await InboxPage());
+  return renderToStaticMarkup(
+    await InboxPage({ searchParams: Promise.resolve({}) }),
+  );
 }
 
 beforeEach(() => {
@@ -49,7 +51,9 @@ afterAll(async () => {
 
 describe("trusted publish to authenticated Inbox", () => {
   it("sends an unauthenticated visitor to sign in instead of showing an Inbox", async () => {
-    await expect(InboxPage()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(
+      InboxPage({ searchParams: Promise.resolve({}) }),
+    ).rejects.toThrow("NEXT_REDIRECT");
 
     expect(session.redirectToSignIn).toHaveBeenCalledOnce();
   });

@@ -31,6 +31,8 @@ export type InboxNotification = {
   message: string;
   destination: string | null;
   createdAt: string;
+  /** When the Recipient explicitly marked this read, or `null` while unread. */
+  readAt: string | null;
 };
 
 export type EventRejectionCode =
