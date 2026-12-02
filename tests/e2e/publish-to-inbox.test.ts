@@ -16,7 +16,7 @@ vi.mock("@clerk/nextjs/server", () => ({
   auth: vi.fn(async () => session),
 }));
 
-import { InboxContent } from "../../app/inbox/page";
+import { InboxContent } from "../../app/inbox/inbox-content";
 
 const alice = "user_test_ticket01_e2e_alice_20261125";
 const bob = "user_test_ticket01_e2e_bob_20261125";

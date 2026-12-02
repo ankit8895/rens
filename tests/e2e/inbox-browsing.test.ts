@@ -19,7 +19,7 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-import { InboxContent } from "../../app/inbox/page";
+import { InboxContent } from "../../app/inbox/inbox-content";
 
 const recipient = "user_test_ticket03_page_20261202";
 const eventIdPrefix = "evt_test_ticket03_page_20261202";
