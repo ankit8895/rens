@@ -12,7 +12,7 @@ in-app notification Inbox.
 Create `.env.local` (ignored by Git) with:
 
 ```env
-DATABASE_URL="postgresql://..."
+DATABASE_URL="postgresql://...?sslmode=verify-full"
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
 CLERK_SECRET_KEY="sk_test_..."
 ```
@@ -59,6 +59,10 @@ The tests run at the ticket's approved seams:
   content
 - the authenticated Inbox page shows only the verified session user's
   Notifications and rejects invalid events
+- the Inbox pages newest-first with a stable tie-breaker, filters unread before
+  paginating, counts unread across the whole Inbox, changes read state only when
+  asked, applies mark-all at a server-side cutoff, and cannot be reached across
+  Recipients through a Server Action
 
 The route `loading.tsx` and `error.tsx` boundaries are rendered separately to
 verify those states, and a static check confirms no app entrypoint exposes the
@@ -71,10 +75,29 @@ npm run lint
 npm run build
 ```
 
+`npm run build` sets `NODE_ENV=production` itself, so it works from a shell that
+already has `NODE_ENV=development` exported.
+
 Integration tests use `DATABASE_URL` from `.env.local`, create only explicitly
 named `user_test_ticket0*_*` / `evt_test_ticket0*_*` records, and remove those
 records before and after each suite. Run them against a development database
 only.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs typecheck, lint, migrations, the full suite, and
+`npm run build` against a PostgreSQL service container. `npm run typecheck` runs
+`next typegen` first, so it also works on a fresh clone where `.next/types` and
+`next-env.d.ts` do not exist yet. To run the cheap checks locally before
+committing, enable the repo's hooks once:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The pre-commit hook runs typecheck and lint on the staged TypeScript files (the
+full suite needs a database and stays in CI). `npm run check` runs the same two
+checks for the whole repo.
 
 ## Notification publishing
 
@@ -110,3 +133,35 @@ The Inbox page is read-only while rendering. A signed-in user whose Clerk
 identity is not yet in the Recipient registry is shown an **Activate Inbox**
 form whose Server Action performs the registration, so database mutations never
 run as a render side-effect.
+
+## Inbox browsing and read state
+
+`src/notifications/inbox.ts` is the authenticated Inbox read/write module. Its
+functions take a Clerk user ID that must come from a verified server session;
+they perform no authorization of their own.
+
+- `getInbox(userId, { filter, cursor })` returns one page of 20 Notifications,
+  newest-first by `(createdAt DESC, id DESC)`, so equal timestamps still
+  paginate without gaps. `filter` is `"all"` or `"unread"`, applied before the
+  page is taken. The result carries the whole-Inbox `unreadCount` and an
+  opaque `nextCursor`.
+- `markNotificationRead(userId, id, read)` and `markNotificationUnread` change
+  one Notification's read state only if it belongs to that Recipient; a
+  Notification from another Inbox reports `changed: false`. The latest
+  committed change wins when sessions race.
+- `markAllNotificationsRead(userId)` marks every Notification created at or
+  before a **server-side cutoff** read, so activity that arrives while the
+  backlog is being cleared stays unread. The cutoff comes from the same
+  application clock that stamps `Notification.createdAt`; it is never taken
+  from the client.
+
+`app/inbox/actions.ts` exposes those as Server Actions, deriving the owner from
+`auth()` and ignoring any client-supplied identity. `app/inbox/page.tsx` renders
+only the App Shell; the per-URL read lives in `app/inbox/inbox-content.tsx`
+behind a Suspense boundary. It reads `?filter=` and `?cursor=` and renders
+`InboxList` (`app/inbox/inbox.tsx`) with the filter tabs, the unread count, the
+paged list, a per-item read toggle, and **Mark all as read**. Opening a
+Notification or following its destination never changes read state; only an
+explicit toggle does. The navigation shows the unread count beside the Inbox
+link.
+

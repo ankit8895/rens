@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { db } from "../../src/prisma/db";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import { readWholeInbox } from "../helpers/inbox";
 
 const clerkUserId = "user_test_ticket01_atomic_a_20261125";
 const unknownRecipient = "user_test_ticket01_atomic_b_20261125";
@@ -43,6 +43,6 @@ describe("durable acceptance", () => {
       .where({ eventId })
       .all();
     expect(outbox).toEqual([]);
-    await expect(getInboxForRecipient(clerkUserId)).resolves.toEqual([]);
+    await expect(readWholeInbox(clerkUserId)).resolves.toEqual([]);
   });
 });

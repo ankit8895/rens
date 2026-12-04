@@ -205,6 +205,16 @@
                   "kind": "scalar"
                 }
               },
+              "readAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "recipientId": {
                 "nullable": false,
                 "type": {
@@ -270,6 +280,9 @@
                 },
                 "message": {
                   "column": "message"
+                },
+                "readAt": {
+                  "column": "readAt"
                 },
                 "recipientId": {
                   "column": "recipientId"
@@ -689,6 +702,14 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "readAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "recipientId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -766,6 +787,15 @@
                   ],
                   "name": "Notification_recipientId_idx_c9527cf8",
                   "prefix": "Notification_recipientId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "recipientId",
+                    "readAt"
+                  ],
+                  "name": "Notification_recipientId_readAt_idx_51a86344",
+                  "prefix": "Notification_recipientId_readAt_idx",
                   "unique": false
                 }
               ],
@@ -899,7 +929,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "9d5f7a61adb8275b51e8e52579ce7ccb6813807d3c76629bb6ca07355c2e949c"
+    "storageHash": "6ca685315521f5e4674f38c17f4ac86db468675ab5c2e65d7427e4da158491f2"
   },
   "execution": {
     "executionHash": "2251076c28a383ffa83c0a4d2c9448355cb68ef33a00c194e48632088df242b7",

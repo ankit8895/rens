@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processNotificationDeliveries } from "../../src/notifications/delivery";
-import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import { readWholeInbox } from "../helpers/inbox";
 
 const firstRecipient = "user_test_ticket01_scope_a_20261125";
 const secondRecipient = "user_test_ticket01_scope_b_20261125";
@@ -37,8 +37,8 @@ afterAll(async () => {
 describe("recipient Inbox isolation", () => {
   it("shows only notifications for the requested authenticated identity", async () => {
     const [firstInbox, secondInbox] = await Promise.all([
-      getInboxForRecipient(firstRecipient),
-      getInboxForRecipient(secondRecipient),
+      readWholeInbox(firstRecipient),
+      readWholeInbox(secondRecipient),
     ]);
 
     expect(firstInbox.map((notification) => notification.eventId)).toEqual([eventId]);

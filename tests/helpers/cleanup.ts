@@ -1,15 +1,33 @@
 import { db } from "../../src/prisma/db";
 
+/**
+ * Removes a suite's test data. `recipientIds` are exact test Recipients;
+ * `eventIds` are exact test event IDs; `eventIdPrefixes` match seeded event
+ * IDs whose names start with `<prefix>_`. Deleting in child-before-parent order
+ * leaves no `user_test_*` / `evt_test_*` rows behind.
+ */
 export async function cleanupNotificationTestData({
-  recipientIds,
-  eventIds,
+  recipientIds = [],
+  eventIds = [],
+  eventIdPrefixes = [],
 }: {
-  recipientIds: string[];
-  eventIds: string[];
+  recipientIds?: string[];
+  eventIds?: string[];
+  eventIdPrefixes?: string[];
 }): Promise<void> {
-  if (eventIds.length > 0) {
+  const matchingEventIds =
+    eventIdPrefixes.length === 0
+      ? []
+      : (await db.orm.public.ProductEventOutbox.select("eventId").all())
+          .map((event) => event.eventId)
+          .filter((eventId) =>
+            eventIdPrefixes.some((prefix) => eventId.startsWith(`${prefix}_`)),
+          );
+  const allEventIds = [...eventIds, ...matchingEventIds];
+
+  if (allEventIds.length > 0) {
     await db.orm.public.EventRecipientDelivery
-      .where((delivery) => delivery.eventId.in(eventIds))
+      .where((delivery) => delivery.eventId.in(allEventIds))
       .deleteAll();
   }
 
@@ -25,12 +43,12 @@ export async function cleanupNotificationTestData({
       .deleteAll();
   }
 
-  if (eventIds.length > 0) {
+  if (allEventIds.length > 0) {
     await db.orm.public.Notification
-      .where((notification) => notification.eventId.in(eventIds))
+      .where((notification) => notification.eventId.in(allEventIds))
       .deleteAll();
     await db.orm.public.ProductEventOutbox
-      .where((event) => event.eventId.in(eventIds))
+      .where((event) => event.eventId.in(allEventIds))
       .deleteAll();
   }
 

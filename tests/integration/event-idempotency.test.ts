@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processNotificationDeliveries } from "../../src/notifications/delivery";
-import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import { readWholeInbox } from "../helpers/inbox";
 
 const recipient = "user_test_ticket02_idempotency_20261130";
 const eventId = "evt_test_ticket02_idempotency_20261130";
@@ -45,10 +45,10 @@ describe("durable acceptance and idempotent delivery", () => {
     });
 
     // Acceptance is durable but delivery is asynchronous.
-    await expect(getInboxForRecipient(recipient)).resolves.toEqual([]);
+    await expect(readWholeInbox(recipient)).resolves.toEqual([]);
 
     await runDeliveries();
-    await expect(getInboxForRecipient(recipient)).resolves.toHaveLength(1);
+    await expect(readWholeInbox(recipient)).resolves.toHaveLength(1);
 
     // An exact retry with the same stable event ID is a no-op.
     await expect(publishProductEvent(event)).resolves.toEqual({
@@ -57,7 +57,7 @@ describe("durable acceptance and idempotent delivery", () => {
     });
     await runDeliveries();
 
-    const inbox = await getInboxForRecipient(recipient);
+    const inbox = await readWholeInbox(recipient);
     expect(inbox).toHaveLength(1);
     expect(inbox[0]).toMatchObject({
       eventId,
@@ -93,8 +93,8 @@ describe("durable acceptance and idempotent delivery", () => {
     ).resolves.toEqual({ accepted: true, eventId: multiEventId });
 
     await runDeliveries();
-    await expect(getInboxForRecipient(recipient)).resolves.toHaveLength(2);
-    await expect(getInboxForRecipient(secondRecipient)).resolves.toHaveLength(1);
+    await expect(readWholeInbox(recipient)).resolves.toHaveLength(2);
+    await expect(readWholeInbox(secondRecipient)).resolves.toHaveLength(1);
 
     await cleanupNotificationTestData({
       recipientIds: [secondRecipient],
@@ -118,9 +118,9 @@ describe("durable acceptance and idempotent delivery", () => {
       { accepted: true, eventId: racingEventId },
     ]);
 
-    const inboxBefore = await getInboxForRecipient(recipient);
+    const inboxBefore = await readWholeInbox(recipient);
     await runDeliveries();
-    const inboxAfter = await getInboxForRecipient(recipient);
+    const inboxAfter = await readWholeInbox(recipient);
 
     // Exactly one Notification for the raced event, regardless of arrival order.
     const raced = inboxAfter.filter((item) => item.eventId === racingEventId);
