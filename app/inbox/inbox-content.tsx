@@ -4,7 +4,7 @@ import { isRecipientRegistered } from "@/src/notifications/recipient";
 import { ensureRecipientRegistered } from "./actions";
 import { InboxList } from "./inbox";
 
-function inboxFilter(value: string | string[] | undefined): InboxFilter {
+function parseInboxFilter(value: string | string[] | undefined): InboxFilter {
   return value === "unread" ? "unread" : "all";
 }
 
@@ -24,7 +24,7 @@ export async function InboxContent({
   }
 
   const params = await searchParams;
-  const filter = inboxFilter(params.filter);
+  const filter = parseInboxFilter(params.filter);
   const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
 
   const [inbox, registered] = await Promise.all([

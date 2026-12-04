@@ -6,6 +6,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   markNotificationUnread,
+  parseNotificationId,
 } from "@/src/notifications/inbox";
 import { registerRecipient } from "@/src/notifications/recipient";
 
@@ -22,10 +23,23 @@ import { registerRecipient } from "@/src/notifications/recipient";
 /** The Notification ID from a form, or `null` when it is absent or malformed. */
 function notificationIdFrom(formData: FormData): number | null {
   const raw = formData.get("notificationId");
-  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
+  return typeof raw === "string" ? parseNotificationId(raw) : null;
+}
 
-  const id = Number.parseInt(raw, 10);
-  return Number.isSafeInteger(id) ? id : null;
+/**
+ * Runs `mutate` with the verified session's Clerk user ID, then refreshes the
+ * Inbox. A signed-out caller is redirected to sign in and nothing is mutated.
+ * Every action that changes read state goes through here, so the ownership
+ * rule is stated once.
+ */
+async function withInboxOwner(
+  mutate: (clerkUserId: string) => Promise<void>,
+): Promise<void> {
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) return redirectToSignIn();
+
+  await mutate(userId);
+  revalidatePath("/inbox");
 }
 
 export async function ensureRecipientRegistered(): Promise<void> {
@@ -40,33 +54,27 @@ export async function ensureRecipientRegistered(): Promise<void> {
 }
 
 export async function markRead(formData: FormData): Promise<void> {
-  const { userId, redirectToSignIn } = await auth();
-  if (!userId) return redirectToSignIn();
+  return withInboxOwner(async (userId) => {
+    const notificationId = notificationIdFrom(formData);
+    if (notificationId === null) return;
 
-  const notificationId = notificationIdFrom(formData);
-  if (notificationId === null) return;
-
-  await markNotificationRead(userId, notificationId, true);
-  revalidatePath("/inbox");
+    await markNotificationRead(userId, notificationId, true);
+  });
 }
 
 export async function markUnread(formData: FormData): Promise<void> {
-  const { userId, redirectToSignIn } = await auth();
-  if (!userId) return redirectToSignIn();
+  return withInboxOwner(async (userId) => {
+    const notificationId = notificationIdFrom(formData);
+    if (notificationId === null) return;
 
-  const notificationId = notificationIdFrom(formData);
-  if (notificationId === null) return;
-
-  await markNotificationUnread(userId, notificationId);
-  revalidatePath("/inbox");
+    await markNotificationUnread(userId, notificationId);
+  });
 }
 
 export async function markAllAsRead(formData: FormData): Promise<void> {
   void formData;
 
-  const { userId, redirectToSignIn } = await auth();
-  if (!userId) return redirectToSignIn();
-
-  await markAllNotificationsRead(userId);
-  revalidatePath("/inbox");
+  return withInboxOwner(async (userId) => {
+    await markAllNotificationsRead(userId);
+  });
 }

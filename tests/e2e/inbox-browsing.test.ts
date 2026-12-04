@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getInbox } from "../../src/notifications/inbox";
-import { cleanupSeededNotifications } from "../helpers/cleanup";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { seedNotifications } from "../helpers/seed";
 
 const session = vi.hoisted(() => ({
@@ -24,7 +24,8 @@ import { InboxContent } from "../../app/inbox/inbox-content";
 const recipient = "user_test_ticket03_page_20261202";
 const eventIdPrefix = "evt_test_ticket03_page_20261202";
 
-const visitedIds = /data-notification-id="/g;
+// Matches one rendered list item; counting matches counts rendered items.
+const renderedItemCount = /data-notification-id="/g;
 
 async function visit(
   searchParams: Record<string, string> = {},
@@ -35,7 +36,7 @@ async function visit(
 }
 
 beforeAll(async () => {
-  await cleanupSeededNotifications({
+  await cleanupNotificationTestData({
     eventIdPrefixes: [eventIdPrefix],
     recipientIds: [recipient],
   });
@@ -55,7 +56,7 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  await cleanupSeededNotifications({
+  await cleanupNotificationTestData({
     eventIdPrefixes: [eventIdPrefix],
     recipientIds: [recipient],
   });
@@ -66,7 +67,7 @@ describe("Inbox browsing UI", () => {
     const html = await visit();
 
     expect(html).toContain("15 unread");
-    expect((html.match(visitedIds) ?? []).length).toBe(20);
+    expect((html.match(renderedItemCount) ?? []).length).toBe(20);
   });
 
   it("distinguishes read from unread items in the markup", async () => {
@@ -88,7 +89,7 @@ describe("Inbox browsing UI", () => {
   it("applies the unread filter from the URL", async () => {
     const html = await visit({ filter: "unread" });
 
-    expect((html.match(visitedIds) ?? []).length).toBe(15);
+    expect((html.match(renderedItemCount) ?? []).length).toBe(15);
     for (const match of html.matchAll(/data-read-state="(\w+)"/g)) {
       expect(match[1]).toBe("unread");
     }
@@ -109,14 +110,14 @@ describe("Inbox browsing UI", () => {
 
     const second = await visit({ cursor: decodeURIComponent(cursor!) });
 
-    expect((second.match(visitedIds) ?? []).length).toBe(5);
+    expect((second.match(renderedItemCount) ?? []).length).toBe(5);
     expect(second).not.toContain("Older notifications");
   });
 
   it("renders a destination link without changing read state", async () => {
     const destinationRecipient = "user_test_ticket03_page_dest_20261202";
     const destinationPrefix = `${eventIdPrefix}_dest`;
-    await cleanupSeededNotifications({
+    await cleanupNotificationTestData({
       eventIdPrefixes: [destinationPrefix],
       recipientIds: [destinationRecipient],
     });
@@ -137,7 +138,7 @@ describe("Inbox browsing UI", () => {
     expect(html).toContain('data-read-state="unread"');
     expect((await getInbox(destinationRecipient, {})).unreadCount).toBe(before);
 
-    await cleanupSeededNotifications({
+    await cleanupNotificationTestData({
       eventIdPrefixes: [destinationPrefix],
       recipientIds: [destinationRecipient],
     });
@@ -149,7 +150,7 @@ describe("Inbox unread filter empty state", () => {
   const allReadPrefix = `${eventIdPrefix}_allread`;
 
   beforeAll(async () => {
-    await cleanupSeededNotifications({
+    await cleanupNotificationTestData({
       eventIdPrefixes: [allReadPrefix],
       recipientIds: [allReadRecipient],
     });
@@ -163,7 +164,7 @@ describe("Inbox unread filter empty state", () => {
   });
 
   afterAll(async () => {
-    await cleanupSeededNotifications({
+    await cleanupNotificationTestData({
       eventIdPrefixes: [allReadPrefix],
       recipientIds: [allReadRecipient],
     });

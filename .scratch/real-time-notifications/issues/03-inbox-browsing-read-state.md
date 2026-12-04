@@ -35,10 +35,15 @@ Implemented the Inbox browsing and read-state controls:
 - **Read-state changes.** `markNotificationRead(userId, id, read)` filters on
   both `id` and `recipientId`, so a client-supplied ID from another Inbox is a
   no-op (`changed: false`). The write is an unconditional `update`, so the
-  latest committed change wins. `markAllNotificationsRead` uses a server-clock
-  cutoff and `createdAt <= cutoff`, so a Notification created exactly at the
-  cutoff counts as existing and is marked; later arrivals stay unread.
-- **UI.** `app/inbox/page.tsx` reads `?filter=` and `?cursor=` and renders
+  latest committed change wins. `markAllNotificationsRead` uses a server-side
+  cutoff taken from the application clock — the same clock that stamps
+  `Notification.createdAt` — and `createdAt <= cutoff`, so a Notification
+  created exactly at the cutoff counts as existing and is marked; later
+  arrivals stay unread. Both a cursor and a form-supplied Notification ID are
+  parsed by one shared int4-bounded parser, so an out-of-range ID cannot reach
+  the column.
+- **UI.** `app/inbox/page.tsx` renders the App Shell; `app/inbox/inbox-content.tsx`
+  reads `?filter=` and `?cursor=` behind a Suspense boundary and renders
   `InboxList` with all/unread tabs, the unread count, per-item read/unread
   toggles, **Mark all as read**, and an **Older notifications** link. Opening a
   Notification or following its destination never mutates read state; only an
@@ -60,5 +65,11 @@ belongs to ticket 05 ("verified authenticated sessions can also synchronize the
 signed-in user"). Live cross-session updates are ticket 04, which must also
 invalidate on read-state changes.
 
-Verified with `npm run typecheck`, `npm run lint`, `npm test` (22 files, 68
-tests), and `npm run build` (with `NODE_ENV` unset).
+Verified with `npm run typecheck`, `npm run lint`, `npm test` (23 files, 76
+tests), and `npm run build` (the build script sets `NODE_ENV=production`, so no
+environment workaround is needed).
+
+Correction (after `c46e205`): the per-request content moved out of
+`app/inbox/page.tsx` into `app/inbox/inbox-content.tsx`, so the page now renders
+only the App Shell plus a Suspense boundary. The UI bullet above and the README
+were stale on this point and have been updated.

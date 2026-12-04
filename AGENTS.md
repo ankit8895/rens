@@ -8,7 +8,25 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Working here
+
+- Author throwaway scripts with the Write tool, into `scratchpad/` (ignored by
+  Git). Multi-line heredocs in Git Bash on Windows have hung the shell.
+- `npm run check` runs typecheck and lint; `npm test` needs `DATABASE_URL`.
+- In `/code-review`, capture the diff command; let the axis sub-agents read the
+  diff. Loading it into the lead's context defeats the split.
+
 ## Agent skills
+
+`.claude/skills` is the canonical skill tree; `.agents/skills` is a byte-identical mirror for other harnesses. Search, read, and cite `.claude/skills`.
+
+### Prisma 8
+
+Prisma 8 (`@prisma/orm-postgres`, contract-first) is as different from training data as Next.js. Route every `db.orm` / `db.raw` / migration question through `.claude/skills/prisma-8/SKILL.md` before reading `node_modules`. Its `references/` are the source of truth for this installed version.
+
+### Code review
+
+`CODING_STANDARDS.md` holds the judgement calls the reviewer enforces, including the vendored Prisma and Next.js checklists.
 
 ### Issue tracker
 
@@ -16,7 +34,7 @@ Issues and specs live as markdown files under `.scratch/`. See `docs/agents/issu
 
 ### Triage labels
 
-Use the default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Use the default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`, plus this repo's `done` for completed work. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

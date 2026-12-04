@@ -11,7 +11,7 @@ import { db } from "../../src/prisma/db";
  * rows beyond the first page so "filter before paginate" is observable.
  *
  * `readOldest`/`readIndexes` choose the read rows. Rows are tagged with a
- * product event type no test reads; `cleanupSeededNotifications` removes them by
+ * product event type no test reads; `cleanupNotificationTestData` removes them by
  * event-ID prefix and Recipient.
  */
 export async function seedNotifications({

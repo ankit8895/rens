@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import { readWholeInbox } from "../helpers/inbox";
 
 const clerkUserId = "user_test_ticket01_validation_20261125";
 const eventId = "evt_test_ticket01_validation_20261125";
@@ -44,7 +44,7 @@ describe("Product event acceptance", () => {
       { accepted: false, code: "unsafe_destination" },
       { accepted: false, code: "unsafe_destination" },
     ]);
-    await expect(getInboxForRecipient(clerkUserId)).resolves.toEqual([]);
+    await expect(readWholeInbox(clerkUserId)).resolves.toEqual([]);
   });
 
   it("rejects an unregistered Recipient without creating an Inbox item", async () => {
@@ -58,6 +58,6 @@ describe("Product event acceptance", () => {
       accepted: false,
       code: "invalid_recipient",
     });
-    await expect(getInboxForRecipient(clerkUserId)).resolves.toEqual([]);
+    await expect(readWholeInbox(clerkUserId)).resolves.toEqual([]);
   });
 });

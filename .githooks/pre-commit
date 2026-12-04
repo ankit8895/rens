@@ -1,0 +1,12 @@
+#!/bin/sh
+# Cheap checks that catch most broken commits. The full suite needs DATABASE_URL
+# and belongs to CI (.github/workflows/ci.yml).
+set -e
+
+npm run typecheck
+
+# Lint only the staged TypeScript files; a full lint takes about a minute.
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts')
+if [ -n "$staged" ]; then
+  npx eslint $staged
+fi

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getInbox } from "../../src/notifications/inbox";
-import { cleanupSeededNotifications } from "../helpers/cleanup";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { seedNotifications } from "../helpers/seed";
 
 const recipient = "user_test_ticket03_pagination_20261202";
@@ -9,7 +9,7 @@ const eventIdPrefix = "evt_test_ticket03_pagination_20261202";
 const otherEventIdPrefix = "evt_test_ticket03_pagination_other_20261202";
 
 beforeAll(async () => {
-  await cleanupSeededNotifications({
+  await cleanupNotificationTestData({
     eventIdPrefixes: [eventIdPrefix, otherEventIdPrefix],
     recipientIds: [recipient, otherRecipient],
   });
@@ -31,7 +31,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await cleanupSeededNotifications({
+  await cleanupNotificationTestData({
     eventIdPrefixes: [eventIdPrefix, otherEventIdPrefix],
     recipientIds: [recipient, otherRecipient],
   });
@@ -68,7 +68,7 @@ describe("Inbox newest-first browsing", () => {
 
   it("orders a newer Notification ahead of an older one", async () => {
     const freshEventIdPrefix = `${eventIdPrefix}_fresh`;
-    await cleanupSeededNotifications({
+    await cleanupNotificationTestData({
       eventIdPrefixes: [freshEventIdPrefix],
     });
     await seedNotifications({
@@ -81,7 +81,7 @@ describe("Inbox newest-first browsing", () => {
     const { notifications } = await getInbox(recipient, {});
     expect(notifications[0]?.eventId).toBe(`${freshEventIdPrefix}_0`);
 
-    await cleanupSeededNotifications({
+    await cleanupNotificationTestData({
       eventIdPrefixes: [freshEventIdPrefix],
     });
   });

@@ -1,5 +1,4 @@
 import "server-only";
-import { and, or } from "@prisma/orm-postgres/orm-client";
 import { db } from "../prisma/db";
 import type { InboxNotification } from "./event";
 
@@ -36,16 +35,35 @@ function encodeCursor({ createdAt, id }: InboxCursor): string {
   );
 }
 
+/** The largest value the `Notification.id` int4 column can hold. */
+const INT4_MAX = 2_147_483_647;
+
+/**
+ * Parses a Notification ID that may arrive from a user-editable source (a
+ * cursor or a form field). An ID outside the int4 range cannot name a row, so
+ * it is rejected here rather than bound to the column and failing at the
+ * database. Both the cursor and the Server Actions parse through this, so the
+ * bound is stated once.
+ */
+export function parseNotificationId(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+
+  const id = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(id) && id <= INT4_MAX ? id : null;
+}
+
 function decodeCursor(cursor: string): InboxCursor | null {
   const raw = Buffer.from(cursor, "base64url").toString("utf8");
   const separator = raw.lastIndexOf("|");
   if (separator === -1) return null;
 
   const createdAt = new Date(raw.slice(0, separator));
-  const idText = raw.slice(separator + 1);
-  if (Number.isNaN(createdAt.getTime()) || !/^\d+$/.test(idText)) return null;
+  if (Number.isNaN(createdAt.getTime())) return null;
 
-  return { createdAt, id: Number.parseInt(idText, 10) };
+  const id = parseNotificationId(raw.slice(separator + 1));
+  if (id === null) return null;
+
+  return { createdAt, id };
 }
 
 function toInboxNotification(row: {
@@ -65,6 +83,26 @@ function toInboxNotification(row: {
 }
 
 /**
+ * The Recipient's Notifications in Inbox order: newest-first by
+ * `(createdAt DESC, id DESC)`, so a page boundary is a `(createdAt, id)` pair
+ * and ties at one instant still paginate without gaps. Callers narrow it
+ * further (filter, cursor) before taking a page.
+ */
+function inboxRowsFor(clerkUserId: string) {
+  return db.orm.public.Notification.select(
+    "id",
+    "eventId",
+    "title",
+    "message",
+    "destination",
+    "createdAt",
+    "readAt",
+  )
+    .where({ recipientId: clerkUserId })
+    .orderBy([(row) => row.createdAt.desc(), (row) => row.id.desc()]);
+}
+
+/**
  * Returns one page of a Recipient's Inbox, newest-first. The `clerkUserId`
  * must come from a verified server session; this function performs no
  * authorization of its own.
@@ -73,6 +111,11 @@ function toInboxNotification(row: {
  * `(createdAt, id)` pair and ties at one instant still paginate without gaps.
  * The unread filter applies before the page is taken, and the unread count
  * always covers the whole Inbox.
+ *
+ * The cursor is applied with the ORM's `.cursor()`, not a hand-written keyset
+ * predicate: both ordering columns are plain columns, so `.cursor()` serves the
+ * same purpose and does not need a cast or a re-stated inequality. (See the
+ * checklist in `.claude/skills/prisma-8/references/queries-postgres.md`.)
  */
 export async function getInbox(
   clerkUserId: string,
@@ -80,38 +123,18 @@ export async function getInbox(
 ): Promise<InboxPageResult> {
   const decoded = cursor === undefined ? null : decodeCursor(cursor);
 
-  let notifications = db.orm.public.Notification.select(
-    "id",
-    "eventId",
-    "title",
-    "message",
-    "destination",
-    "createdAt",
-    "readAt",
-  ).where({ recipientId: clerkUserId });
+  let notifications = inboxRowsFor(clerkUserId);
 
   if (filter === "unread") {
     notifications = notifications.where((row) => row.readAt.isNull());
   }
 
   if (decoded !== null) {
-    const boundary = decoded;
-    notifications = notifications.where((row) =>
-      or(
-        row.createdAt.lt(boundary.createdAt),
-        and(
-          row.createdAt.eq(boundary.createdAt),
-          row.id.lt(boundary.id),
-        ),
-      ),
-    );
+    notifications = notifications.cursor(decoded);
   }
 
   // One row beyond the page tells us whether another page exists.
-  const rows = await notifications
-    .orderBy([(row) => row.createdAt.desc(), (row) => row.id.desc()])
-    .limit(INBOX_PAGE_SIZE + 1)
-    .all();
+  const rows = await notifications.limit(INBOX_PAGE_SIZE + 1).all();
 
   const page = rows.slice(0, INBOX_PAGE_SIZE);
   const last = page.at(-1);
@@ -137,34 +160,15 @@ export async function getUnreadCount(clerkUserId: string): Promise<number> {
   return unread;
 }
 
-/**
- * The whole Inbox for a Recipient, newest-first and unpaginated. Kept for
- * callers that need the complete list; the Inbox page uses `getInbox`.
- */
-export async function getInboxForRecipient(
-  clerkUserId: string,
-): Promise<InboxNotification[]> {
-  const rows = await db.orm.public.Notification.select(
-    "id",
-    "eventId",
-    "title",
-    "message",
-    "destination",
-    "createdAt",
-    "readAt",
-  )
-    .where({ recipientId: clerkUserId })
-    .orderBy([(row) => row.createdAt.desc(), (row) => row.id.desc()])
-    .all();
-
-  return rows.map(toInboxNotification);
-}
-
 export type ReadStateChange = { changed: boolean };
 
 export type ReadStateOptions = {
-  /** Clock stamped into `readAt`. Defaults to the wall clock. */
-  now?: () => Date;
+  /**
+   * Resolves the clock stamped into `readAt` and used as the mark-all cutoff.
+   * Defaults to the application clock, which is the clock that stamps
+   * `Notification.createdAt`.
+   */
+  now?: () => Date | Promise<Date>;
 };
 
 /**
@@ -182,10 +186,11 @@ export async function markNotificationRead(
   read: boolean,
   { now = () => new Date() }: ReadStateOptions = {},
 ): Promise<ReadStateChange> {
+  const stamp = await now();
   const updated = await db.orm.public.Notification.where({
     id: notificationId,
     recipientId: clerkUserId,
-  }).update({ readAt: read ? now() : null });
+  }).update({ readAt: read ? stamp : null });
 
   return { changed: updated !== null };
 }
@@ -205,13 +210,20 @@ export type MarkAllResult = { changed: number };
  * cutoff. A Notification created at or before the cutoff is "existing at" it
  * and is included; anything created after stays unread, so activity that
  * arrives while the user is clearing their backlog is not accidentally
- * cleared. The cutoff is read from the server clock, never from the client.
+ * cleared.
+ *
+ * `Notification.createdAt` is stamped by the application clock — the contract's
+ * `@onCreate(now())` is Prisma's client-side generator, not the column default
+ * — so the cutoff must be read from that same clock. A database-clock cutoff
+ * would compare one server's clock against another's, letting drift either
+ * skip an existing Notification or sweep in a later arrival. The cutoff is
+ * never taken from the client.
  */
 export async function markAllNotificationsRead(
   clerkUserId: string,
   { now = () => new Date() }: ReadStateOptions = {},
 ): Promise<MarkAllResult> {
-  const cutoff = now();
+  const cutoff = await now();
 
   const changed = await db.orm.public.Notification.where({
     recipientId: clerkUserId,

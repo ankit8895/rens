@@ -6,11 +6,11 @@ import {
   processNotificationDeliveries,
   type DeliveryStrategy,
 } from "../../src/notifications/delivery";
-import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { getEventDeliveryState } from "../../src/notifications/status";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import { readWholeInbox } from "../helpers/inbox";
 
 const deliveredRecipient = "user_test_ticket02_outcome_ok_20261130";
 const failingRecipient = "user_test_ticket02_outcome_bad_20261130";
@@ -61,10 +61,10 @@ describe("independent recipient outcomes", () => {
     ).resolves.toMatchObject({ claimed: 3, delivered: 1, retried: 1, failed: 1 });
 
     // The healthy Recipient has a durable Notification despite the others.
-    await expect(getInboxForRecipient(deliveredRecipient)).resolves.toHaveLength(1);
+    await expect(readWholeInbox(deliveredRecipient)).resolves.toHaveLength(1);
     // The transient and terminal Recipients have no Notification.
-    await expect(getInboxForRecipient(failingRecipient)).resolves.toEqual([]);
-    await expect(getInboxForRecipient(terminalRecipient)).resolves.toEqual([]);
+    await expect(readWholeInbox(failingRecipient)).resolves.toEqual([]);
+    await expect(readWholeInbox(terminalRecipient)).resolves.toEqual([]);
 
     // Completion waits for the transient Recipient, which is still pending.
     await expect(getEventDeliveryState(eventId)).resolves.toMatchObject({
@@ -112,8 +112,8 @@ describe("independent recipient outcomes", () => {
     });
 
     // Completion is durable and does not resurrect the failed Inboxes.
-    await expect(getInboxForRecipient(failingRecipient)).resolves.toEqual([]);
-    await expect(getInboxForRecipient(terminalRecipient)).resolves.toEqual([]);
+    await expect(readWholeInbox(failingRecipient)).resolves.toEqual([]);
+    await expect(readWholeInbox(terminalRecipient)).resolves.toEqual([]);
   });
 
   it("discards the raw payload once every Recipient has a final outcome", async () => {
@@ -124,6 +124,6 @@ describe("independent recipient outcomes", () => {
     await expect(
       processNotificationDeliveries({ deliver: mixedStrategy }),
     ).resolves.toMatchObject({ claimed: 0 });
-    await expect(getInboxForRecipient(deliveredRecipient)).resolves.toHaveLength(1);
+    await expect(readWholeInbox(deliveredRecipient)).resolves.toHaveLength(1);
   });
 });

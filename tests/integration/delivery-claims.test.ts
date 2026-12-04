@@ -3,11 +3,11 @@ import {
   processNotificationDeliveries,
   type DeliveryStrategy,
 } from "../../src/notifications/delivery";
-import { getInboxForRecipient } from "../../src/notifications/inbox";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { getEventDeliveryState } from "../../src/notifications/status";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import { readWholeInbox } from "../helpers/inbox";
 
 const recipient = "user_test_ticket02_claim_20261130";
 const eventId = "evt_test_ticket02_claim_20261130";
@@ -45,7 +45,7 @@ describe("safe concurrent processing", () => {
     const delivered = results.reduce((total, result) => total + result.delivered, 0);
     expect(claimed).toBe(1);
     expect(delivered).toBe(1);
-    await expect(getInboxForRecipient(recipient)).resolves.toHaveLength(1);
+    await expect(readWholeInbox(recipient)).resolves.toHaveLength(1);
   });
 
   it("treats a thrown delivery strategy as a transient failure", async () => {

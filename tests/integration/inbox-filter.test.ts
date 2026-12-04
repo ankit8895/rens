@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getInbox } from "../../src/notifications/inbox";
-import { cleanupSeededNotifications } from "../helpers/cleanup";
+import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { seedNotifications } from "../helpers/seed";
 
 const recipient = "user_test_ticket03_filter_20261202";
 const eventIdPrefix = "evt_test_ticket03_filter_20261202";
 
 beforeAll(async () => {
-  await cleanupSeededNotifications({
+  await cleanupNotificationTestData({
     eventIdPrefixes: [eventIdPrefix],
     recipientIds: [recipient],
   });
@@ -30,7 +30,7 @@ function range(from: number, to: number): number[] {
 }
 
 afterAll(async () => {
-  await cleanupSeededNotifications({
+  await cleanupNotificationTestData({
     eventIdPrefixes: [eventIdPrefix],
     recipientIds: [recipient],
   });
