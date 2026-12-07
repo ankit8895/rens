@@ -165,3 +165,31 @@ Notification or following its destination never changes read state; only an
 explicit toggle does. The navigation shows the unread count beside the Inbox
 link.
 
+## Live Inbox updates
+
+The Inbox stays current across sessions and instances with one-way Server-Sent
+Events, fanned out through shared pub/sub. The stream is only an invalidation
+signal: the durable Inbox and unread count remain authoritative, so a dropped or
+duplicated signal only costs a refetch.
+
+- `src/notifications/live/broker.ts` publishes and subscribes to inbox-change
+  signals over PostgreSQL `LISTEN`/`NOTIFY`, so any instance can reach a session
+  whose connection lives on another. A Notification created by the delivery pass
+  and any explicit read-state change both publish a signal for that Recipient.
+- `app/inbox/stream/route.ts` is the authenticated SSE endpoint
+  (`GET /inbox/stream`). A signed-out caller gets `401`; a verified session
+  receives one-way `inbox-change` events for its own Recipient only, plus a
+  `connected` handshake on connect.
+- `app/_components/inbox-live-updates.tsx` opens the stream for a signed-in
+  session and calls `router.refresh()` on connect, on each signal, on reconnect,
+  and on a periodic safety timer (`app/_components/inbox-live-session.ts` holds
+  the framework-free controller). Refreshing re-renders the Inbox and the unread
+  badge from the server, so the view always reconciles from the durable Inbox.
+
+Live delivery is best-effort and targets a few seconds in normal operation; it
+has no hard latency SLA and does not replay missed signals. Reconnects and the
+periodic refresh are the recovery path. The polling delivery worker (above)
+should run in the same deployment; it is what turns an accepted event into the
+Notification that then triggers a live signal.
+
+
