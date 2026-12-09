@@ -6,6 +6,15 @@ model Recipient {
   createdAt     DateTime                @default(now()) @onCreate(now())
 }
 
+/// A minimal, indefinitely retained marker for a deleted Clerk user ID. Its
+/// presence forbids registering the identity again, so delayed lifecycle
+/// events, session syncs, pending deliveries, and redrive cannot recreate the
+/// deleted Inbox. It stores no notification content.
+model RecipientTombstone {
+  id        String   @id
+  deletedAt DateTime @default(now()) @onCreate(now())
+}
+
 model ProductEventOutbox {
   eventId          String                  @id
   eventType        String

@@ -56,5 +56,8 @@ export async function cleanupNotificationTestData({
     await db.orm.public.Recipient
       .where((recipient) => recipient.id.in(recipientIds))
       .deleteAll();
+    await db.orm.public.RecipientTombstone
+      .where((tombstone) => tombstone.id.in(recipientIds))
+      .deleteAll();
   }
 }

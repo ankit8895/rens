@@ -19,6 +19,10 @@
     "Recipient": {
       "model": "Recipient",
       "namespace": "public"
+    },
+    "RecipientTombstone": {
+      "model": "RecipientTombstone",
+      "namespace": "public"
     }
   },
   "domain": {
@@ -502,6 +506,40 @@
               "namespaceId": "public",
               "table": "Recipient"
             }
+          },
+          "RecipientTombstone": {
+            "fields": {
+              "deletedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "deletedAt": {
+                  "column": "deletedAt"
+                },
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "RecipientTombstone"
+            }
           }
         }
       }
@@ -922,6 +960,35 @@
                 ]
               },
               "uniques": []
+            },
+            "RecipientTombstone": {
+              "columns": {
+                "deletedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             }
           }
         },
@@ -929,10 +996,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6ca685315521f5e4674f38c17f4ac86db468675ab5c2e65d7427e4da158491f2"
+    "storageHash": "c5a678a70c74ab87e2e6ff26bf87201481172027bd4b18f7aa62a344c3e5b464"
   },
   "execution": {
-    "executionHash": "2251076c28a383ffa83c0a4d2c9448355cb68ef33a00c194e48632088df242b7",
+    "executionHash": "8303d4f441de9155e83e755ec6756e9e8435014cbcad7e4c3cfd553d4e311f88",
     "mutations": {
       "defaults": [
         {
@@ -1023,6 +1090,20 @@
           "ref": {
             "entry": "Recipient",
             "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "RecipientTombstone",
+            "field": "deletedAt",
             "namespace": "public"
           }
         }
