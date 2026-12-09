@@ -24,29 +24,30 @@ function encodeEvent(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
+/**
+ * Wraps a stream body in the SSE response. `run` writes events and returns the
+ * teardown that releases whatever it opened; it may also call `close` to end
+ * the stream early (the browser then reconnects). The teardown runs exactly
+ * once, whether the client cancels the stream, the controller fails to enqueue,
+ * or `run` asks to close.
+ */
 function streamResponse(
-  run: (send: (chunk: string) => void, signal: AbortSignal) => void,
+  run: (send: (chunk: string) => void, close: () => void) => () => void,
 ): Response {
   const encoder = new TextEncoder();
-  let cleanup: (() => void) | null = null;
+  // Assigned when the stream starts; `cancel` can fire before then.
+  let closeStream: () => void = () => {};
 
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false;
-      const send = (chunk: string) => {
-        if (closed) return;
-        try {
-          controller.enqueue(encoder.encode(chunk));
-        } catch {
-          closed = true;
-        }
-      };
+      // Assigned once `run` returns; a failure during `run` may already close.
+      let teardown: () => void = () => {};
 
-      const abortSignal = new AbortController();
-      cleanup = () => {
+      const finish = () => {
         if (closed) return;
         closed = true;
-        abortSignal.abort();
+        teardown();
         try {
           controller.close();
         } catch {
@@ -54,10 +55,25 @@ function streamResponse(
         }
       };
 
-      run(send, abortSignal.signal);
+      const send = (chunk: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          // A failed enqueue means the client is gone.
+          finish();
+        }
+      };
+
+      closeStream = finish;
+      teardown = run(send, finish);
+
+      // `run` may already have closed (for example the request was aborted);
+      // its teardown still has to release anything it opened.
+      if (closed) teardown();
     },
     cancel() {
-      cleanup?.();
+      closeStream();
     },
   });
 
@@ -81,8 +97,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const broker = createInboxSignalBroker();
 
-  return streamResponse((send, brokerAbort) => {
-    let closed = false;
+  return streamResponse((send, close) => {
+    let stopped = false;
 
     const unsubscribe = broker.subscribe(userId, (signal: InboxChangeSignal) => {
       send(encodeEvent("inbox-change", signal));
@@ -93,22 +109,27 @@ export async function GET(request: Request): Promise<Response> {
     }, HEARTBEAT_INTERVAL_MS);
 
     const teardown = () => {
-      if (closed) return;
-      closed = true;
+      if (stopped) return;
+      stopped = true;
       unsubscribe();
       clearInterval(heartbeat);
       void broker.close();
     };
 
-    // `brokerAbort` fires when the stream is cancelled by the caller.
-    brokerAbort.addEventListener("abort", teardown);
-    request.signal.addEventListener("abort", teardown);
+    // A lost LISTEN connection can no longer deliver signals, and the heartbeat
+    // would otherwise keep this stream alive while it went silently dead.
+    // Ending the stream is the recovery path: EventSource reconnects on its
+    // own, and the fresh request builds a fresh broker.
+    broker.onDisconnect(close);
+
+    // A client that goes away aborts the request; `cancel` may also run. Both
+    // lead to `close`, which releases the broker and ends the body once.
+    request.signal.addEventListener("abort", close);
 
     // If the request was already aborted (client went away between the auth
-    // check and here), do not leave a connection open.
+    // check and here), close immediately rather than leaving the body open.
     if (request.signal.aborted) {
-      teardown();
-      return;
+      close();
     }
 
     void broker.start().then(
@@ -118,10 +139,15 @@ export async function GET(request: Request): Promise<Response> {
         send(encodeEvent("connected", { recipientId: userId }));
       },
       () => {
-        // A failed broker leaves the stream open but silent; the client's
-        // connect-time and periodic refresh still keep its view correct.
+        // No live channel. End the stream rather than leaving it open and
+        // silent, so the browser retries and can land on a healthy instance;
+        // until then, the client's connect-time and periodic refresh keep its
+        // view correct.
         send(`: live updates unavailable\n\n`);
+        close();
       },
     );
+
+    return teardown;
   });
 }

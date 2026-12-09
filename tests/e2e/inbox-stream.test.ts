@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { publishInboxChange } from "../../src/notifications/live/broker";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
+import {
+  terminateBackendsNamed,
+  withApplicationName,
+} from "../helpers/live";
 
 const session = vi.hoisted(() => ({
   userId: null as string | null,
@@ -24,6 +28,8 @@ const openRoutes: Array<() => void> = [];
 async function openStream(): Promise<{
   response: Response;
   nextEvent: () => Promise<string>;
+  /** Resolves `true` when the stream closed, `false` if it is still open. */
+  isClosed: () => Promise<boolean>;
   close: () => void;
 }> {
   const controller = new AbortController();
@@ -48,9 +54,23 @@ async function openStream(): Promise<{
     return buffer;
   };
 
+  // Drains to the end of the stream: `true` when the server closed it, `false`
+  // when `timeoutMs` elapses first.
+  const isClosed = async (timeoutMs = 5_000): Promise<boolean> => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const closed = await Promise.race([
+        reader.read().then(({ done }) => done),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 50)),
+      ]);
+      if (closed) return true;
+    }
+    return false;
+  };
+
   const close = (): void => controller.abort();
 
-  return { response, nextEvent, close };
+  return { response, nextEvent, isClosed, close };
 }
 
 beforeAll(async () => {
@@ -158,6 +178,34 @@ describe("authenticated Inbox SSE stream", () => {
     } finally {
       first.close();
       second.close();
+    }
+  });
+
+  it("ends the stream when its LISTEN connection is lost, so the browser reconnects", async () => {
+    // The stream's broker is the newest connection named for this test, so the
+    // server-side termination can target it without touching any other.
+    const identity = "rens_test_ticket04_stream";
+    const original = process.env["DATABASE_URL"];
+    process.env["DATABASE_URL"] = withApplicationName(original!, identity);
+
+    session.userId = recipient;
+    const stream = await openStream();
+    openRoutes.push(stream.close);
+    try {
+      expect(await stream.nextEvent()).toContain("event: connected");
+
+      const ended = await terminateBackendsNamed(
+        original!,
+        identity,
+      );
+      expect(ended).toBeGreaterThan(0);
+
+      // A live stream would heartbeat forever; losing the channel ends it, and
+      // EventSource is what rebuilds it.
+      expect(await stream.isClosed()).toBe(true);
+    } finally {
+      process.env["DATABASE_URL"] = original;
+      stream.close();
     }
   });
 });

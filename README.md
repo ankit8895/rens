@@ -63,6 +63,8 @@ The tests run at the ticket's approved seams:
   paginating, counts unread across the whole Inbox, changes read state only when
   asked, applies mark-all at a server-side cutoff, and cannot be reached across
   Recipients through a Server Action
+- live Inbox signals fan out across instances, reach only their own Recipient,
+  and end a stream whose LISTEN connection was lost so the browser reconnects
 
 The route `loading.tsx` and `error.tsx` boundaries are rendered separately to
 verify those states, and a static check confirms no app entrypoint exposes the
@@ -75,6 +77,13 @@ npm run lint
 npm run build
 ```
 
+For a throwaway probe, write it as `scratchpad/<name>.test.ts` and run
+`npm run probe -- scratchpad/<name>.test.ts`. It gets the same `@` alias and
+`server-only` stub as the suite, and `scratchpad/` is excluded from `tsc` and
+`eslint`, so a probe never fails `npm run check`. To prove a test is
+red-capable, flip the code with `node tools/mutate.mjs <file> <find> <replace>`
+and put it back with `--restore`; the match is exact-string, not a regex.
+
 `npm run build` sets `NODE_ENV=production` itself, so it works from a shell that
 already has `NODE_ENV=development` exported.
 
@@ -85,19 +94,19 @@ only.
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs typecheck, lint, migrations, the full suite, and
-`npm run build` against a PostgreSQL service container. `npm run typecheck` runs
-`next typegen` first, so it also works on a fresh clone where `.next/types` and
-`next-env.d.ts` do not exist yet. To run the cheap checks locally before
-committing, enable the repo's hooks once:
+`.github/workflows/ci.yml` runs typecheck, the skill-mirror check, lint,
+migrations, the full suite, and `npm run build` against a PostgreSQL service
+container. `npm run typecheck` runs `next typegen` first, so it also works on a
+fresh clone where `.next/types` and `next-env.d.ts` do not exist yet. To run the
+cheap checks locally before committing, enable the repo's hooks once:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-The pre-commit hook runs typecheck and lint on the staged TypeScript files (the
-full suite needs a database and stays in CI). `npm run check` runs the same two
-checks for the whole repo.
+The pre-commit hook runs typecheck, lint on the staged TypeScript files, and
+`npm run check:mirror` (the full suite needs a database and stays in CI).
+`npm run check` runs typecheck and lint for the whole repo.
 
 ## Notification publishing
 
@@ -179,7 +188,9 @@ duplicated signal only costs a refetch.
 - `app/inbox/stream/route.ts` is the authenticated SSE endpoint
   (`GET /inbox/stream`). A signed-out caller gets `401`; a verified session
   receives one-way `inbox-change` events for its own Recipient only, plus a
-  `connected` handshake on connect.
+  `connected` handshake on connect. If the LISTEN connection is lost, or could
+  not be opened, the route ends the stream instead of leaving it open and
+  silent; the browser's `EventSource` reconnects, which builds a fresh broker.
 - `app/_components/inbox-live-updates.tsx` opens the stream for a signed-in
   session and calls `router.refresh()` on connect, on each signal, on reconnect,
   and on a periodic safety timer (`app/_components/inbox-live-session.ts` holds
@@ -188,7 +199,9 @@ duplicated signal only costs a refetch.
 
 Live delivery is best-effort and targets a few seconds in normal operation; it
 has no hard latency SLA and does not replay missed signals. Reconnects and the
-periodic refresh are the recovery path. The polling delivery worker (above)
+periodic refresh are the recovery path. A lost streaming connection surfaces as
+an ended stream, which the browser retries; the periodic refresh covers the
+interval before it is re-established. The polling delivery worker (above)
 should run in the same deployment; it is what turns an accepted event into the
 Notification that then triggers a live signal.
 

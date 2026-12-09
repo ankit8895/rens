@@ -153,8 +153,9 @@ export async function getInbox(
 
 /** Counts every unread Notification in a Recipient's Inbox. */
 export async function getUnreadCount(clerkUserId: string): Promise<number> {
-  const { unread } = await db.orm.public.Notification
-    .where((row) => row.readAt.isNull())
+  const { unread } = await db.orm.public.Notification.where((row) =>
+    row.readAt.isNull(),
+  )
     .where({ recipientId: clerkUserId })
     .aggregate((aggregate) => ({ unread: aggregate.count() }));
 

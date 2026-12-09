@@ -54,23 +54,18 @@ export function startInboxLiveUpdates({
   };
 
   const connectionHandlers = (source: EventSource): void => {
-    // The server's handshake: reconcile immediately instead of waiting for the
-    // first change.
-    source.addEventListener("connected", () => {
+    // The stream is never a data source: every event is a cue to refetch the
+    // authoritative Inbox. `connected` reconciles immediately instead of
+    // waiting for a first change; `inbox-change` is an invalidation signal;
+    // `open` fires on every successful (re)connection, covering a signal that
+    // was missed while the connection was down.
+    const reconcile = (): void => {
       if (!stopped) refresh();
-    });
+    };
 
-    // An invalidation signal: the durable Inbox changed for this Recipient.
-    source.addEventListener("inbox-change", () => {
-      if (!stopped) refresh();
-    });
-
-    // Browsers reconnect an EventSource automatically, but `open` fires for
-    // every successful (re)connection, so reconcile on it too. This covers a
-    // signal that was missed while the connection was down.
-    source.addEventListener("open", () => {
-      if (!stopped) refresh();
-    });
+    source.addEventListener("connected", reconcile);
+    source.addEventListener("inbox-change", reconcile);
+    source.addEventListener("open", reconcile);
 
     // `error` may mean a transient drop (the browser will retry) or a closed
     // stream; either way the periodic timer is the backstop, so do not

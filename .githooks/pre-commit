@@ -10,3 +10,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.m
 if [ -n "$staged" ]; then
   npx eslint $staged
 fi
+
+# A skill edit lands in `.claude/skills` and `.agents/skills` or not at all; the
+# mirror is otherwise unverified (AGENTS.md promises it byte-identical).
+npm run check:mirror

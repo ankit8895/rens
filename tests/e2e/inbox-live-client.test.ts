@@ -49,12 +49,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function start(refresh: () => void, periodicMs = 30_000) {
+function start(refresh: () => void, periodicMs?: number) {
   return startInboxLiveUpdates({
     url: "/inbox/stream",
     refresh,
     createEventSource: (url) => new FakeEventSource(url) as unknown as EventSource,
-    periodicMs,
+    // Omitted unless the test overrides it, so the module's default applies.
+    ...(periodicMs === undefined ? {} : { periodicMs }),
   });
 }
 
@@ -86,17 +87,21 @@ describe("Inbox live updates", () => {
     const refresh = vi.fn();
     start(refresh);
 
-    // A dropped connection is followed by the browser reopening it.
+    // A dropped connection alone does not refresh: the browser owns reconnecting.
     FakeEventSource.latest().emit("error");
-    FakeEventSource.latest().emit("open");
-    FakeEventSource.latest().emit("connected");
+    expect(refresh).not.toHaveBeenCalled();
 
-    expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(2);
+    // The browser reopens the stream, and the reconnect reconciles from the
+    // durable Inbox in case a signal was missed while it was down.
+    FakeEventSource.latest().emit("open");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("recovers a missed signal through the periodic refresh", () => {
     const refresh = vi.fn();
-    start(refresh, 30_000);
+    // No `periodicMs`: this exercises the module's own default interval, so a
+    // change to DEFAULT_PERIODIC_MS cannot pass unnoticed.
+    start(refresh);
 
     // The connection is up but a signal is lost: no `inbox-change` arrives.
     FakeEventSource.latest().emit("open");
@@ -109,9 +114,13 @@ describe("Inbox live updates", () => {
 
   it("refreshes periodically as a safety net", () => {
     const refresh = vi.fn();
-    start(refresh, 30_000);
+    start(refresh);
 
-    vi.advanceTimersByTime(30_000);
+    // Pins the module's own default: not a tick before 30s…
+    vi.advanceTimersByTime(29_999);
+    expect(refresh).not.toHaveBeenCalled();
+    // …and exactly one at 30s, then one per interval after.
+    vi.advanceTimersByTime(1);
     expect(refresh).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(60_000);
     expect(refresh).toHaveBeenCalledTimes(3);
@@ -119,7 +128,7 @@ describe("Inbox live updates", () => {
 
   it("stops the stream and periodic refresh when asked", () => {
     const refresh = vi.fn();
-    const live = start(refresh, 30_000);
+    const live = start(refresh);
 
     live.stop();
 

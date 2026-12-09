@@ -2,6 +2,14 @@ import "server-only";
 import { Client } from "pg";
 import { db } from "../../prisma/db";
 
+/*
+ * Module contract: every `recipientId` this module accepts — `subscribe` and
+ * `publishInboxChange` alike — must be a verified Clerk user ID from a
+ * server-side `auth()` session, never a client-supplied identity. The module
+ * authenticates nothing itself; a caller that passed someone else's ID would
+ * subscribe to, or signal, that Recipient's sessions.
+ */
+
 /**
  * Why a Recipient's Inbox changed. The signal names the cause only; the
  * authoritative Inbox is always re-read from PostgreSQL, so a lost or
@@ -23,10 +31,25 @@ export type InboxChangeHandler = (signal: InboxChangeSignal) => void;
  * PostgreSQL's LISTEN/NOTIFY broadcasts to every listening connection.
  */
 export type InboxSignalBroker = {
-  /** Opens the LISTEN connection. Safe to call more than once. */
+  /**
+   * Opens the LISTEN connection. Safe to call more than once.
+   *
+   * Rejects when the connection cannot be established. A connection lost later
+   * is not retried here: `onDisconnect` reports it, and the owner decides (the
+   * SSE route ends its stream so the browser reconnects into a fresh broker).
+   */
   start(): Promise<void>;
-  /** Registers a handler for one Recipient; returns its unsubscribe. */
+  /**
+   * Registers a handler for one Recipient; returns its unsubscribe.
+   * `recipientId` must be a verified Clerk user ID (see the module contract).
+   */
   subscribe(recipientId: string, handler: InboxChangeHandler): () => void;
+  /**
+   * Registers a handler called at most once, if the live connection is lost
+   * while it was established. The broker does not reconnect itself; the handler
+   * is how the owner learns that its stream can no longer receive signals.
+   */
+  onDisconnect(handler: () => void): void;
   close(): Promise<void>;
 };
 
@@ -89,11 +112,14 @@ function decodeSignal(payload: string | undefined): InboxChangeSignal | null {
  */
 export function createInboxSignalBroker(): InboxSignalBroker {
   const handlers = new Map<string, Set<InboxChangeHandler>>();
+  const disconnectHandlers = new Set<() => void>();
   let client: Client | null = null;
   let starting: Promise<void> | null = null;
-  // Set once `close()` runs. A connect that was already in flight must not
+  // Set once the broker stops serving — by `close()`, or by losing its live
+  // connection. It is terminal either way: the owner replaces the broker rather
+  // than asking this one to reconnect. A connect already in flight must not
   // publish a client that no one will ever close, so the result is discarded.
-  let closed = false;
+  let stopped = false;
 
   async function connect(): Promise<void> {
     const connection = new Client({
@@ -119,20 +145,38 @@ export function createInboxSignalBroker(): InboxSignalBroker {
     });
 
     connection.on("error", () => {
-      // Mark the broker unstarted so the next `start()` reconnects. Existing
-      // subscribers are kept; a reconnecting instance re-LISTENs for them.
-      if (client === connection) {
-        client = null;
-        starting = null;
+      // `client` is assigned only after LISTEN succeeds, so a connection that
+      // never went live is not this broker's live connection: `start()` rejects
+      // for its owner instead, and there is no disconnect to report.
+      if (client !== connection) return;
+
+      // The live connection is gone and its socket is unusable. Retire this
+      // broker, then report the loss; the owner decides what replaces it and
+      // this broker never reconnects.
+      stopped = true;
+      client = null;
+      starting = null;
+      void connection.end().catch(() => {
+        // Already torn down by the failure itself.
+      });
+
+      const listeners = [...disconnectHandlers];
+      disconnectHandlers.clear();
+      for (const listener of listeners) {
+        try {
+          listener();
+        } catch {
+          // A listener must not throw into the pg client's event loop.
+        }
       }
     });
 
     await connection.connect();
     await connection.query(`LISTEN "${CHANNEL}"`);
 
-    if (closed) {
-      // `close()` ran while this connection was still being established; do
-      // not publish it, or the pg client would leak.
+    if (stopped) {
+      // `close()` ran (or the connection was lost) while this connection was
+      // still being established; do not publish it, or the pg client would leak.
       await connection.end();
       return;
     }
@@ -142,7 +186,7 @@ export function createInboxSignalBroker(): InboxSignalBroker {
 
   return {
     async start() {
-      if (closed) return;
+      if (stopped) return;
       if (client !== null) return;
       if (starting === null) {
         starting = connect().catch((error: unknown) => {
@@ -169,12 +213,19 @@ export function createInboxSignalBroker(): InboxSignalBroker {
       };
     },
 
+    onDisconnect(handler) {
+      // Register before `start()` so a failure during connect cannot be missed.
+      if (stopped) return;
+      disconnectHandlers.add(handler);
+    },
+
     async close() {
-      closed = true;
+      stopped = true;
       const connection = client;
       client = null;
       starting = null;
       handlers.clear();
+      disconnectHandlers.clear();
       if (connection !== null) {
         await connection.end();
       }
@@ -187,6 +238,9 @@ export function createInboxSignalBroker(): InboxSignalBroker {
  * Best-effort: a failure to publish must never fail the durable change that
  * caused it, because the signal is not the source of truth. Clients recover
  * from the durable Inbox on reconnect or their periodic refresh.
+ *
+ * `recipientId` must be a verified Clerk user ID (see the module contract):
+ * the signal is delivered to every session subscribed under that ID.
  */
 export async function publishInboxChange(
   recipientId: string,
@@ -195,8 +249,10 @@ export async function publishInboxChange(
   const payload = encodeSignal({ recipientId, kind });
 
   try {
-    const plan = db.raw.sql`SELECT pg_notify(${CHANNEL}, ${payload}) AS sent`
-      .returnsRow({ sent: { codecId: "pg/text@1", nullable: true } })
+    // `pg_notify` answers `void`; node-pg surfaces that as an empty string, so
+    // the column is declared nullable text only to keep the plan row-typed.
+    const plan = db.raw.sql`SELECT pg_notify(${CHANNEL}, ${payload}) AS notified`
+      .returnsRow({ notified: { codecId: "pg/text@1", nullable: true } })
       .build();
     await db.query(plan);
   } catch {

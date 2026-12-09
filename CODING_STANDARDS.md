@@ -32,8 +32,9 @@ mirror that several harnesses read.
   `app/` entrypoint may expose a trusted producer (the static check in
   `tests/e2e/publish-boundary.test.ts` enforces the second half).
 - Authorization is derived from the verified session (`auth()`), never from a
-  client-supplied identity. A module whose functions take a user ID documents
-  that the caller must supply a verified one.
+  client-supplied identity. A module whose exported functions take a user ID
+  says in its module comment that the caller must supply a verified one
+  (`tests/e2e/identity-documentation.test.ts` enforces this).
 
 ## Tests
 
@@ -44,6 +45,10 @@ mirror that several harnesses read.
   test.
 - A regression test for a default (for example, which clock a cutoff reads) must
   exercise the default, not an override that makes the assertion trivially true.
+- Prove a new test is red-capable: flip the behaviour it covers with
+  `node tools/mutate.mjs <file> <find> <replace>`, watch it fail, then
+  `node tools/mutate.mjs <file> --restore`. Never revert a mutation with
+  `git checkout -- <file>`; uncommitted work shares that tree.
 - Integration suites clean up their own `user_test_*` / `evt_test_*` rows and
   must not share state that lets one test's setup break another's assertion.
   When a test needs isolation, seed its own Recipient.

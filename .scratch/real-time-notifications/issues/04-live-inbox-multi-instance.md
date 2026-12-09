@@ -43,15 +43,38 @@ shared pub/sub, per ADR-0002 and [ADR-0005](../../../docs/adr/0005-listen-notify
   the Inbox list and the unread badge reconcile from the durable Inbox.
 
 Tests: `tests/integration/inbox-live-signals.test.ts` (two brokers as two
-instances, Recipient scoping, notification + read-state triggers),
+instances; a signal published from a plain `pg.Client` — nothing shared with the
+broker but the database — reaches a subscriber, which is what proves the fan-out
+is shared pub/sub rather than an in-process shortcut; Recipient scoping;
+notification + read-state triggers; and a durable change written by another
+connection with no signal, which the phase-4 suite verifies is recovered from
+the durable Inbox),
+`tests/integration/broker-disconnect.test.ts` (a live LISTEN connection is
+terminated server-side, targeted by `application_name`; the loss is reported
+once and the broker stays retired rather than silently reviving),
 `tests/e2e/inbox-stream.test.ts` (401, stream shape, signal delivery, isolation,
-two independent streams fed by one publish), and
-`tests/e2e/inbox-live-client.test.ts` (connect/signal/reconnect/missed-signal/
-periodic/stop).
+two independent streams fed by one publish, and a stream ending when its LISTEN
+connection is lost), `tests/e2e/inbox-live-updates-wiring.test.ts` (the mounted
+component's real gating: opens one stream for a verified session, none while
+Clerk loads or signed out, refreshes the route from the stream, stops on
+unmount), and `tests/e2e/inbox-live-client.test.ts`
+(connect/signal/reconnect/missed-signal/periodic/stop, exercising the module's
+own default interval).
 
-Verified with `npm run typecheck`, `npm run lint`, `npm test` (26 files, 92
+Verified with `npm run typecheck`, `npm run lint`, `npm test` (28 files, 102
 tests), and `npm run build` (`/inbox/stream` builds as a dynamic route).
 
 Note on the build: a `runtime = "nodejs"` export on the route failed the build
 under `cacheComponents` — that failure was Next's, not a signal the runtime was
 wrong; removing the export fixed it, and Node is the default.
+
+A review of this ticket found the broker's reconnect path was dead: the `error`
+handler reset state "so the next `start()` reconnects", but the route calls
+`start()` exactly once, so after a mid-stream connection loss the heartbeat kept
+the stream alive while live updates stopped for good. The broker now reports the
+loss through `onDisconnect` and retires itself; the route ends the stream, which
+is the recovery path — `EventSource` reconnects on its own and the fresh request
+builds a fresh broker. A failure to open the channel ends the stream the same
+way, instead of leaving it open and silent. Reusing one broker across reconnects
+was rejected: it would need its own reconnect policy and backoff, duplicating
+what the browser already does.
