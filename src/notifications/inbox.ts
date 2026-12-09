@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "../prisma/db";
 import type { InboxNotification } from "./event";
+import { publishInboxChange } from "./live/broker";
 
 /** The first page size the Inbox shows. */
 export const INBOX_PAGE_SIZE = 20;
@@ -152,8 +153,9 @@ export async function getInbox(
 
 /** Counts every unread Notification in a Recipient's Inbox. */
 export async function getUnreadCount(clerkUserId: string): Promise<number> {
-  const { unread } = await db.orm.public.Notification
-    .where((row) => row.readAt.isNull())
+  const { unread } = await db.orm.public.Notification.where((row) =>
+    row.readAt.isNull(),
+  )
     .where({ recipientId: clerkUserId })
     .aggregate((aggregate) => ({ unread: aggregate.count() }));
 
@@ -191,6 +193,10 @@ export async function markNotificationRead(
     id: notificationId,
     recipientId: clerkUserId,
   }).update({ readAt: read ? stamp : null });
+
+  if (updated !== null) {
+    await publishInboxChange(clerkUserId, "read-state");
+  }
 
   return { changed: updated !== null };
 }
@@ -231,6 +237,10 @@ export async function markAllNotificationsRead(
     .where((row) => row.readAt.isNull())
     .where((row) => row.createdAt.lte(cutoff))
     .updateAndCount({ readAt: cutoff });
+
+  if (changed > 0) {
+    await publishInboxChange(clerkUserId, "read-state");
+  }
 
   return { changed };
 }

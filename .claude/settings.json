@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git checkout HEAD -- *)",
+      "Bash(git reset --hard *)"
+    ]
+  },
+  "skillOverrides": {
+    "clerk-billing": "user-invocable-only",
+    "clerk-cli": "user-invocable-only",
+    "clerk-custom-ui": "user-invocable-only",
+    "clerk-expo": "user-invocable-only",
+    "clerk-migrate": "user-invocable-only",
+    "clerk-orgs": "user-invocable-only",
+    "clerk-tanstack-patterns": "user-invocable-only",
+    "clerk-testing": "user-invocable-only",
+    "prisma-database-setup": "off",
+    "prisma-postgres": "off",
+    "prisma-postgres-setup": "off",
+    "prisma-postgres-upgrade": "off"
+  }
+}

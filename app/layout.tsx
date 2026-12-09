@@ -1,6 +1,7 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { InboxLiveUpdates } from "./_components/inbox-live-updates";
 import { SiteNav } from "./_components/site-nav";
 import "./globals.css";
 
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ClerkProvider>
+          <InboxLiveUpdates />
           <SiteNav />
           {children}
         </ClerkProvider>

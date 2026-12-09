@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "../prisma/db";
 import { Delivery } from "./event";
+import { publishInboxChange } from "./live/broker";
 
 /**
  * How an attempt to deliver one event to one Recipient ended.
@@ -229,6 +230,10 @@ async function recordOutcome(
       deliveredAt: now,
       lastErrorCode: null,
     });
+    // The Recipient's Inbox just changed; tell connected sessions. The signal
+    // is published only after the Notification is durable, so a client that
+    // refetches on it already sees the new item.
+    await publishInboxChange(claim.recipientId, "notification");
     return;
   }
 

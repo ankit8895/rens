@@ -11,7 +11,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Working here
 
 - Author throwaway scripts with the Write tool, into `scratchpad/` (ignored by
-  Git). Multi-line heredocs in Git Bash on Windows have hung the shell.
+  Git; excluded from `tsc` and `eslint`, so a probe can never fail
+  `npm run check`). Run a probe with `npm run probe -- scratchpad/x.test.ts`:
+  it carries this repo's aliases and the `server-only` stub.
+- Probe behaviour with `node tools/mutate.mjs <file> <find> <replace>`, then
+  `--restore`. The substitution is exact-string, not a regex.
 - `npm run check` runs typecheck and lint; `npm test` needs `DATABASE_URL`.
 - In `/code-review`, capture the diff command; let the axis sub-agents read the
   diff. Loading it into the lead's context defeats the split.

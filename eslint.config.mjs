@@ -19,6 +19,9 @@ const eslintConfig = defineConfig([
     ".devin/**",
     "migrations/**",
     "src/prisma/contract.d.ts",
+    // Throwaway probes. `scratchpad/` is Git-ignored and must never make
+    // `npm run check` fail while an agent is debugging.
+    "scratchpad/**",
   ]),
 ]);
 

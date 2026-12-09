@@ -59,6 +59,8 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
 
+**Time box.** A sub-agent that stalls emits no completion notice, so a missing result is indistinguishable from a slow one. If an axis has not returned after about five minutes, stop waiting and read its transcript at the task output path the dispatch gave. If the transcript ends without a report, run that axis yourself from the diff and say so in the aggregate — never block the review on a silent sub-agent.
+
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.
