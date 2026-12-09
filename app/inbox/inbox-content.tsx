@@ -1,6 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { getInbox, type InboxFilter } from "@/src/notifications/inbox";
-import { isRecipientRegistered } from "@/src/notifications/recipient";
+import {
+  isRecipientDeleted,
+  isRecipientRegistered,
+} from "@/src/notifications/recipient";
 import { ensureRecipientRegistered } from "./actions";
 import { InboxList } from "./inbox";
 
@@ -27,9 +30,10 @@ export async function InboxContent({
   const filter = parseInboxFilter(params.filter);
   const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
 
-  const [inbox, registered] = await Promise.all([
+  const [inbox, registered, deleted] = await Promise.all([
     getInbox(userId, { filter, cursor }),
     isRecipientRegistered(userId),
+    isRecipientDeleted(userId),
   ]);
 
   return (
@@ -40,7 +44,13 @@ export async function InboxContent({
       >
         {inbox.unreadCount} unread
       </p>
-      {registered ? (
+      {deleted ? (
+        // A tombstoned identity keeps no Inbox. Offering activation would be a
+        // dead end, since the tombstone refuses re-registration.
+        <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
+          This account has been deleted, so it no longer has an Inbox.
+        </p>
+      ) : registered ? (
         <InboxList inbox={inbox} filter={filter} />
       ) : (
         <form action={ensureRecipientRegistered} className="mt-6">

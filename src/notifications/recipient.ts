@@ -1,4 +1,6 @@
 import "server-only";
+import type { PostgresTransactionContext } from "@prisma/orm-postgres/runtime";
+import type { Contract } from "../prisma/contract.d.js";
 import { db } from "../prisma/db";
 
 /*
@@ -7,6 +9,27 @@ import { db } from "../prisma/db";
  * lifecycle webhook whose signature has been verified — never from a
  * client-supplied identity. The module performs no authorization of its own.
  */
+
+function requireUserId(clerkUserId: string): void {
+  if (!clerkUserId.trim()) {
+    throw new Error("A Clerk user ID is required.");
+  }
+}
+
+type Transaction = PostgresTransactionContext<Contract>;
+
+/**
+ * Looks up the tombstone for an identity within the caller's transaction. A
+ * single row is all this module ever needs; the tombstone carries no content.
+ */
+async function findTombstone(
+  tx: Transaction,
+  clerkUserId: string,
+): Promise<{ id: string } | null> {
+  return tx.orm.public.RecipientTombstone
+    .select("id")
+    .first({ id: clerkUserId });
+}
 
 /**
  * Registers a Recipient, making them eligible to receive Notifications.
@@ -20,17 +43,12 @@ import { db } from "../prisma/db";
  * registered, and `true` otherwise (including when it was already registered).
  */
 export async function registerRecipient(clerkUserId: string): Promise<boolean> {
-  if (!clerkUserId.trim()) {
-    throw new Error("A Clerk user ID is required.");
-  }
+  requireUserId(clerkUserId);
 
   return db.transaction(async (tx) => {
     await lockRecipient(tx, clerkUserId);
 
-    const tombstone = await tx.orm.public.RecipientTombstone
-      .select("id")
-      .first({ id: clerkUserId });
-    if (tombstone !== null) return false;
+    if ((await findTombstone(tx, clerkUserId)) !== null) return false;
 
     await tx.orm.public.Recipient.upsert({
       create: { id: clerkUserId },
@@ -83,18 +101,12 @@ export async function isRecipientDeleted(clerkUserId: string): Promise<boolean> 
  * `clerkUserId` must be a verified Clerk user ID (see the module contract).
  */
 export async function deleteRecipient(clerkUserId: string): Promise<boolean> {
-  if (!clerkUserId.trim()) {
-    throw new Error("A Clerk user ID is required.");
-  }
+  requireUserId(clerkUserId);
 
   return db.transaction(async (tx) => {
     await lockRecipient(tx, clerkUserId);
 
-    const existing = await tx.orm.public.RecipientTombstone
-      .select("id")
-      .first({ id: clerkUserId });
-
-    if (existing !== null) {
+    if ((await findTombstone(tx, clerkUserId)) !== null) {
       // Already deleted. Clean up anything a racing write may have added, but
       // do not report a second first-deletion to an operator.
       await purgeRecipientData(tx, clerkUserId);
@@ -106,8 +118,6 @@ export async function deleteRecipient(clerkUserId: string): Promise<boolean> {
     return true;
   });
 }
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Serializes registration and deletion for one Recipient within the calling

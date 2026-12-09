@@ -41,21 +41,32 @@ Implemented the Clerk lifecycle and deletion rules:
   ignored.
 - **Session sync.** The Inbox's Activate action now calls
   `syncRecipientFromSession`, so a verified session can register the user but a
-  stale session cannot recreate a deleted identity.
-- **Backup retention.** Deletion removes active rows; encrypted backups may keep
-  copies until the platform's documented backup-retention window passes. That is
-  a platform property, not something this code can force.
+  stale session cannot recreate a deleted identity. The Inbox page reads
+  `isRecipientDeleted` and, for a tombstoned identity, shows "This account has
+  been deleted" instead of an Activate form the tombstone would refuse.
+- **Backup retention.** Recorded in
+  [ADR-0006](../../../docs/adr/0006-clerk-deletion-and-tombstones.md): deletion
+  removes active rows immediately; encrypted backups/point-in-time recovery may
+  retain copies until the PostgreSQL provider's documented backup-retention
+  period elapses, and the deployment is provider-portable, so that document is
+  the bound. There is no application-level backup.
+- **Redrive.** Redrive is ticket 06; its check that a recipient is not deleted
+  must use `isRecipientDeleted`, which this ticket provides and the Inbox page
+  already consumes.
 
 Tests: `tests/integration/recipient-lifecycle.test.ts` (Inbox purge; tombstone
 blocks re-registration; repeated deletion; recipient-specific pending work purged
 while a co-recipient still receives theirs; deletion racing an in-flight
-delivery; a registration/deletion race settles deleted; registration waits on the
-advisory lock), `tests/integration/recipient-lifecycle-events.test.ts`
-(duplicate creation, out-of-order creation after deletion, duplicate deletion,
-update idempotence, ignored events/payloads), and `tests/e2e/clerk-webhook.test.ts`
-(verified creation/deletion/duplicate, forged and unsigned rejected, unrelated
-events acknowledged).
+delivery; deletion running inside a real delivery pass; a registration/deletion
+race settles deleted; registration waits on the advisory lock),
+`tests/integration/recipient-lifecycle-events.test.ts` (duplicate creation,
+out-of-order creation after deletion, duplicate deletion, update idempotence,
+ignored events/payloads), `tests/e2e/clerk-webhook.test.ts` (verified
+creation/deletion/duplicate, forged and unsigned rejected, unrelated events
+acknowledged), and `tests/e2e/publish-to-inbox.test.ts` (a deleted identity's
+Inbox shows the deleted state, not Activate).
 
-Verified with `npm run typecheck`, `npm run lint`, `npm test` (32 files, 123
-tests), `npm run build` (with `NODE_ENV` unset; `/api/webhooks` builds dynamic),
-and `npm run db:verify`.
+Verified with `npm run typecheck`, `npm run lint`, `npm test` (32 files, 125
+tests), and `npm run build` (with `NODE_ENV` unset; `/api/webhooks` builds
+dynamic). The migration was applied with `prisma db migrate`, which verifies the
+schema and advances the marker on success.

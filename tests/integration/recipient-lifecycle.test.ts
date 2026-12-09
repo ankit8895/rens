@@ -11,12 +11,13 @@ import {
   isRecipientRegistered,
   registerRecipient,
 } from "../../src/notifications/recipient";
-import { db } from "../../src/prisma/db";
+import { getEventDeliveryState } from "../../src/notifications/status";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { readWholeInbox } from "../helpers/inbox";
 
 const inboxOwner = "user_test_ticket05_delete_20261209";
 const tombstoned = "user_test_ticket05_tombstone_20261209";
+const repeatedDeletion = "user_test_ticket05_repeat_delete_20261209";
 const purged = "user_test_ticket05_purged_20261209";
 const survivor = "user_test_ticket05_survivor_20261209";
 const racing = "user_test_ticket05_racing_20261209";
@@ -29,6 +30,7 @@ const raceEventId = "evt_test_ticket05_race_20261209";
 const allRecipients = [
   inboxOwner,
   tombstoned,
+  repeatedDeletion,
   purged,
   survivor,
   racing,
@@ -83,9 +85,13 @@ describe("Clerk user deletion", () => {
   });
 
   it("treats a repeated deletion as a safe no-op", async () => {
-    // `tombstoned` was deleted by the previous test.
-    await expect(deleteRecipient(tombstoned)).resolves.toBe(false);
-    await expect(isRecipientDeleted(tombstoned)).resolves.toBe(true);
+    // Seeded here, not reused from another test, so this case stands alone.
+    await expect(registerRecipient(repeatedDeletion)).resolves.toBe(true);
+    await expect(deleteRecipient(repeatedDeletion)).resolves.toBe(true);
+
+    // A retry is harmless: no second first-deletion, and the tombstone stays.
+    await expect(deleteRecipient(repeatedDeletion)).resolves.toBe(false);
+    await expect(isRecipientDeleted(repeatedDeletion)).resolves.toBe(true);
   });
 
   it("purges recipient-specific pending work without blocking other recipients", async () => {
@@ -104,12 +110,16 @@ describe("Clerk user deletion", () => {
 
     await deleteRecipient(purged);
 
-    // The deleted Recipient's pending delivery is gone, not left to spin.
-    await expect(
-      db.orm.public.EventRecipientDelivery
-        .where({ eventId: sharedEventId, recipientId: purged })
-        .all(),
-    ).resolves.toEqual([]);
+    // The deleted Recipient's pending delivery is gone, not left to spin. The
+    // event named both Recipients; only the survivor's delivery remains
+    // pending, so the count is 1 — a purged row is not settled into a terminal
+    // outcome, it is simply removed.
+    await expect(getEventDeliveryState(sharedEventId)).resolves.toMatchObject({
+      status: "pending",
+      pending: 1,
+      delivered: 0,
+      terminal: 0,
+    });
 
     // The delivery pass processes the surviving Recipient and does not
     // resurrect the deleted one.
@@ -155,28 +165,64 @@ describe("Clerk user deletion", () => {
     await expect(readWholeInbox(racing)).resolves.toEqual([]);
     await expect(isRecipientDeleted(racing)).resolves.toBe(true);
 
-    // A later pass cannot rebuild the Inbox either.
-    await processNotificationDeliveries();
+    // The worker pass after the purge must not throw on the now-missing
+    // delivery row (`update` on zero rows returns null, it does not raise) and
+    // must not rebuild the Inbox.
+    await expect(processNotificationDeliveries()).resolves.toBeDefined();
     await expect(readWholeInbox(racing)).resolves.toEqual([]);
+  });
+
+  it("survives a deletion running inside a real delivery pass", async () => {
+    const parallel = "user_test_ticket05_parallel_20261209";
+    const parallelEventId = "evt_test_ticket05_parallel_20261209";
+    await cleanupNotificationTestData({
+      recipientIds: [parallel],
+      eventIds: [parallelEventId],
+    });
+    await registerRecipient(parallel);
+    await publishProductEvent({
+      eventId: parallelEventId,
+      eventType: "account.notice",
+      schemaVersion: 1,
+      recipients: [parallel],
+      title: "Parallel delete",
+      message: "Deletion runs while the worker processes this delivery.",
+    });
+
+    // Run the real worker pass and the deletion together. The pass may claim
+    // the pair before the purge, or after; either way it must finish without a
+    // throw and leave the identity deleted with an empty Inbox.
+    await expect(
+      Promise.all([
+        processNotificationDeliveries(),
+        deleteRecipient(parallel),
+      ]),
+    ).resolves.toBeDefined();
+
+    await expect(readWholeInbox(parallel)).resolves.toEqual([]);
+    await expect(isRecipientDeleted(parallel)).resolves.toBe(true);
+
+    await cleanupNotificationTestData({
+      recipientIds: [parallel],
+      eventIds: [parallelEventId],
+    });
   });
 
   it("keeps a concurrently registered identity deleted", async () => {
     await registerRecipient(concurrent);
 
     // A registration and a deletion for the same identity run at the same
-    // time: a stale session sync racing the deletion webhook.
-    const [registered, deleted] = await Promise.all([
+    // time: a stale session sync racing the deletion webhook. Whether the
+    // registration or the deletion commits first is nondeterministic, so the
+    // test asserts the durable end state rather than either call's return.
+    const [, deleted] = await Promise.all([
       registerRecipient(concurrent),
       deleteRecipient(concurrent),
     ]);
-    // The lock serializes them; whichever ran first, the deletion follows the
-    // registration (or the registration is refused by the tombstone), so the
-    // deletion is the first one and reports a first deletion.
-    expect(deleted).toBe(true);
-    expect(registered).toBeTypeOf("boolean");
 
-    // Regardless of the interleaving, the durable end state is deleted. The
-    // per-Recipient lock orders them, and the tombstone wins.
+    // The deletion is a first deletion either way: it runs against a registered
+    // identity or against a tombstone already in place.
+    expect(deleted).toBe(true);
     await expect(isRecipientDeleted(concurrent)).resolves.toBe(true);
     await expect(isRecipientRegistered(concurrent)).resolves.toBe(false);
   });

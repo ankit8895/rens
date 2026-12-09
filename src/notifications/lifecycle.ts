@@ -34,6 +34,9 @@ const REGISTERING_EVENTS = new Set(["user.created", "user.updated"]);
 export async function applyClerkLifecycleEvent(
   event: ClerkLifecycleEvent,
 ): Promise<void> {
+  // Every user lifecycle event keys on `data.id`. A payload without one names
+  // no identity, so there is nothing to register or purge; acknowledge it (the
+  // route returns 200) rather than treating the delivery as a failure.
   const id = event.data.id;
   if (typeof id !== "string" || id.trim().length === 0) return;
 
