@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c5a678a70c74ab87e2e6ff26bf87201481172027bd4b18f7aa62a344c3e5b464'>;
+  StorageHashBase<'64188afd4eb04f18e8f546a354cef79cdabf16b4451e95a9e9826b1ed7d9689f'>;
 export type ExecutionHash =
-  ExecutionHashBase<'8303d4f441de9155e83e755ec6756e9e8435014cbcad7e4c3cfd553d4e311f88'>;
+  ExecutionHashBase<'b14b081fcafb3293c0f575d668d8c18228ea688d157b1e7b1cd42960bf6dd101'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -331,6 +331,16 @@ export namespace Models {
     recipient: public_Recipient;
     readonly [RelationKeys]?: 'event' | 'recipient';
   };
+  export type public_OperatorAction = {
+    action: FieldOutputTypes['public']['OperatorAction']['action'];
+    createdAt: FieldOutputTypes['public']['OperatorAction']['createdAt'];
+    eventId: FieldOutputTypes['public']['OperatorAction']['eventId'];
+    id: FieldOutputTypes['public']['OperatorAction']['id'];
+    operatorId: FieldOutputTypes['public']['OperatorAction']['operatorId'];
+    outcome: FieldOutputTypes['public']['OperatorAction']['outcome'];
+    recipientId: FieldOutputTypes['public']['OperatorAction']['recipientId'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_ProductEventOutbox = {
     acceptedAt: FieldOutputTypes['public']['ProductEventOutbox']['acceptedAt'];
     completedAt: FieldOutputTypes['public']['ProductEventOutbox']['completedAt'];
@@ -364,6 +374,7 @@ export declare const models: {
   public: {
     EventRecipientDelivery: Models.public_EventRecipientDelivery;
     Notification: Models.public_Notification;
+    OperatorAction: Models.public_OperatorAction;
     ProductEventOutbox: Models.public_ProductEventOutbox;
     Recipient: Models.public_Recipient;
     RecipientTombstone: Models.public_RecipientTombstone;
@@ -473,6 +484,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['eventId', 'recipientId'] }];
               indexes: readonly [
+                {
+                  readonly name: 'EventRecipientDelivery_createdAt_idx_9575dbd7';
+                  readonly prefix: 'EventRecipientDelivery_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'EventRecipientDelivery_eventId_idx_6a266d47';
                   readonly prefix: 'EventRecipientDelivery_eventId_idx';
@@ -620,6 +637,75 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly OperatorAction: {
+              columns: {
+                readonly action: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly eventId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly operatorId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly outcome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly recipientId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'OperatorAction_createdAt_idx_9575dbd7';
+                  readonly prefix: 'OperatorAction_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'OperatorAction_eventId_recipientId_idx_1ff86983';
+                  readonly prefix: 'OperatorAction_eventId_recipientId_idx';
+                  readonly columns: readonly ['eventId', 'recipientId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly ProductEventOutbox: {
               columns: {
                 readonly acceptedAt: {
@@ -763,6 +849,10 @@ type ContractBase = Omit<
     readonly Notification: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Notification';
+    };
+    readonly OperatorAction: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OperatorAction';
     };
     readonly ProductEventOutbox: {
       readonly namespace: 'public' & NamespaceId;
@@ -949,6 +1039,56 @@ type ContractBase = Omit<
                 readonly readAt: { readonly column: 'readAt' };
                 readonly recipientId: { readonly column: 'recipientId' };
                 readonly title: { readonly column: 'title' };
+              };
+            };
+          };
+          readonly OperatorAction: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly eventId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly operatorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly outcome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly recipientId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'OperatorAction';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly eventId: { readonly column: 'eventId' };
+                readonly id: { readonly column: 'id' };
+                readonly operatorId: { readonly column: 'operatorId' };
+                readonly outcome: { readonly column: 'outcome' };
+                readonly recipientId: { readonly column: 'recipientId' };
               };
             };
           };
@@ -1200,6 +1340,18 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'Notification';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'OperatorAction';
             readonly field: 'createdAt';
             readonly namespace: 'public';
           };

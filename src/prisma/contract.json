@@ -12,6 +12,10 @@
       "model": "Notification",
       "namespace": "public"
     },
+    "OperatorAction": {
+      "model": "OperatorAction",
+      "namespace": "public"
+    },
     "ProductEventOutbox": {
       "model": "ProductEventOutbox",
       "namespace": "public"
@@ -297,6 +301,90 @@
               },
               "namespaceId": "public",
               "table": "Notification"
+            }
+          },
+          "OperatorAction": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "eventId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "operatorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "outcome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "recipientId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "eventId": {
+                  "column": "eventId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "operatorId": {
+                  "column": "operatorId"
+                },
+                "outcome": {
+                  "column": "outcome"
+                },
+                "recipientId": {
+                  "column": "recipientId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "OperatorAction"
             }
           },
           "ProductEventOutbox": {
@@ -664,6 +752,14 @@
               "indexes": [
                 {
                   "columns": [
+                    "createdAt"
+                  ],
+                  "name": "EventRecipientDelivery_createdAt_idx_9575dbd7",
+                  "prefix": "EventRecipientDelivery_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "eventId"
                   ],
                   "name": "EventRecipientDelivery_eventId_idx_6a266d47",
@@ -851,6 +947,82 @@
                 }
               ]
             },
+            "OperatorAction": {
+              "columns": {
+                "action": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "eventId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "operatorId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "outcome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "recipientId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "createdAt"
+                  ],
+                  "name": "OperatorAction_createdAt_idx_9575dbd7",
+                  "prefix": "OperatorAction_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "eventId",
+                    "recipientId"
+                  ],
+                  "name": "OperatorAction_eventId_recipientId_idx_1ff86983",
+                  "prefix": "OperatorAction_eventId_recipientId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "ProductEventOutbox": {
               "columns": {
                 "acceptedAt": {
@@ -996,10 +1168,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c5a678a70c74ab87e2e6ff26bf87201481172027bd4b18f7aa62a344c3e5b464"
+    "storageHash": "64188afd4eb04f18e8f546a354cef79cdabf16b4451e95a9e9826b1ed7d9689f"
   },
   "execution": {
-    "executionHash": "8303d4f441de9155e83e755ec6756e9e8435014cbcad7e4c3cfd553d4e311f88",
+    "executionHash": "b14b081fcafb3293c0f575d668d8c18228ea688d157b1e7b1cd42960bf6dd101",
     "mutations": {
       "defaults": [
         {
@@ -1061,6 +1233,20 @@
           },
           "ref": {
             "entry": "Notification",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "OperatorAction",
             "field": "createdAt",
             "namespace": "public"
           }

@@ -5,6 +5,9 @@ import { db } from "../../src/prisma/db";
  * `eventIds` are exact test event IDs; `eventIdPrefixes` match seeded event
  * IDs whose names start with `<prefix>_`. Deleting in child-before-parent order
  * leaves no `user_test_*` / `evt_test_*` rows behind.
+ *
+ * `OperatorAction` rows are removed first: the audit table has no foreign keys
+ * (it outlives the work it describes), so nothing cascades to it.
  */
 export async function cleanupNotificationTestData({
   recipientIds = [],
@@ -24,6 +27,8 @@ export async function cleanupNotificationTestData({
             eventIdPrefixes.some((prefix) => eventId.startsWith(`${prefix}_`)),
           );
   const allEventIds = [...eventIds, ...matchingEventIds];
+
+  await removeOperatorActions(allEventIds, recipientIds);
 
   if (allEventIds.length > 0) {
     await db.orm.public.EventRecipientDelivery
@@ -58,6 +63,24 @@ export async function cleanupNotificationTestData({
       .deleteAll();
     await db.orm.public.RecipientTombstone
       .where((tombstone) => tombstone.id.in(recipientIds))
+      .deleteAll();
+  }
+}
+
+/** Removes audit rows for the given events or Recipients. Content-free table. */
+async function removeOperatorActions(
+  eventIds: string[],
+  recipientIds: string[],
+): Promise<void> {
+  if (eventIds.length > 0) {
+    await db.orm.public.OperatorAction
+      .where((action) => action.eventId.in(eventIds))
+      .deleteAll();
+  }
+
+  if (recipientIds.length > 0) {
+    await db.orm.public.OperatorAction
+      .where((action) => action.recipientId.in(recipientIds))
       .deleteAll();
   }
 }

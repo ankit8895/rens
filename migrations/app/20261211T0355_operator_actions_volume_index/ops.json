@@ -1,0 +1,195 @@
+[
+  {
+    "id": "table.OperatorAction",
+    "label": "Create table \"OperatorAction\"",
+    "summary": "Creates table \"OperatorAction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "OperatorAction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OperatorAction\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OperatorAction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OperatorAction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"OperatorAction\"",
+        "sql": "CREATE TABLE \"public\".\"OperatorAction\" (\n  \"action\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"eventId\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"operatorId\" text NOT NULL,\n  \"outcome\" text NOT NULL,\n  \"recipientId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"OperatorAction\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"OperatorAction\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OperatorAction\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.EventRecipientDelivery.EventRecipientDelivery_createdAt_idx_9575dbd7",
+    "label": "Create index \"EventRecipientDelivery_createdAt_idx_9575dbd7\" on \"EventRecipientDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "EventRecipientDelivery_createdAt_idx_9575dbd7",
+        "table": "EventRecipientDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EventRecipientDelivery_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_createdAt_idx_9575dbd7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"EventRecipientDelivery_createdAt_idx_9575dbd7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EventRecipientDelivery_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"EventRecipientDelivery_createdAt_idx_9575dbd7\" ON \"public\".\"EventRecipientDelivery\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EventRecipientDelivery_createdAt_idx_9575dbd7\" exists on \"EventRecipientDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"EventRecipientDelivery_createdAt_idx_9575dbd7\"",
+          "i",
+          "I",
+          "\"public\".\"EventRecipientDelivery\"",
+          "btree",
+          "[\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OperatorAction.OperatorAction_createdAt_idx_9575dbd7",
+    "label": "Create index \"OperatorAction_createdAt_idx_9575dbd7\" on \"OperatorAction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OperatorAction_createdAt_idx_9575dbd7",
+        "table": "OperatorAction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OperatorAction_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OperatorAction_createdAt_idx_9575dbd7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OperatorAction_createdAt_idx_9575dbd7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OperatorAction_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"OperatorAction_createdAt_idx_9575dbd7\" ON \"public\".\"OperatorAction\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OperatorAction_createdAt_idx_9575dbd7\" exists on \"OperatorAction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OperatorAction_createdAt_idx_9575dbd7\"",
+          "i",
+          "I",
+          "\"public\".\"OperatorAction\"",
+          "btree",
+          "[\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OperatorAction.OperatorAction_eventId_recipientId_idx_1ff86983",
+    "label": "Create index \"OperatorAction_eventId_recipientId_idx_1ff86983\" on \"OperatorAction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OperatorAction_eventId_recipientId_idx_1ff86983",
+        "table": "OperatorAction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OperatorAction_eventId_recipientId_idx_1ff86983\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OperatorAction_eventId_recipientId_idx_1ff86983\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OperatorAction_eventId_recipientId_idx_1ff86983\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OperatorAction_eventId_recipientId_idx_1ff86983\"",
+        "sql": "CREATE INDEX \"OperatorAction_eventId_recipientId_idx_1ff86983\" ON \"public\".\"OperatorAction\" (\"eventId\", \"recipientId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OperatorAction_eventId_recipientId_idx_1ff86983\" exists on \"OperatorAction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OperatorAction_eventId_recipientId_idx_1ff86983\"",
+          "i",
+          "I",
+          "\"public\".\"OperatorAction\"",
+          "btree",
+          "[\"eventId\",\"recipientId\"]"
+        ]
+      }
+    ]
+  }
+]
