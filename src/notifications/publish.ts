@@ -14,6 +14,7 @@ import {
   envelopeDigestFor,
 } from "./digest";
 import { lockRecipient } from "./lock";
+import { checkVolumeBudget, type VolumeLimits } from "./volume";
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -38,20 +39,38 @@ function isUniqueViolation(error: unknown): boolean {
  */
 export async function publishProductEvent(
   event: ProductEvent,
+  options: PublishOptions = {},
 ): Promise<PublishResult> {
   try {
-    return await acceptEvent(event);
+    return await acceptEvent(event, options);
   } catch (error) {
     // A concurrent acceptance of the same event ID may have won the unique
     // insert. Re-evaluate; an identical concurrent retry is still a no-op.
     if (!isUniqueViolation(error)) throw error;
-    return acceptEvent(event, { checkOnly: true });
+    return acceptEvent(event, { ...options, checkOnly: true });
   }
 }
 
+export type PublishOptions = {
+  /**
+   * Clock used for the volume window. Defaults to the wall clock; a test pins
+   * it to exercise the limit deterministically.
+   */
+  now?: () => Date;
+  /**
+   * Volume limits to apply. Defaults to the configured limits; a test can pin
+   * them, the same way it pins the clock or the delivery strategy.
+   */
+  volume?: VolumeLimits;
+};
+
 async function acceptEvent(
   event: ProductEvent,
-  { checkOnly = false } = {},
+  {
+    checkOnly = false,
+    now = () => new Date(),
+    volume: volumeOverride,
+  }: { checkOnly?: boolean } & PublishOptions = {},
 ): Promise<PublishResult> {
   const limits = notificationLimits();
   const invalidCode = validateProductEvent(event, limits);
@@ -113,6 +132,27 @@ async function acceptEvent(
         : { accepted: false as const, code: "conflicting_event" as const };
     }
 
+    // Volume limits are checked after idempotency: an exact retry of an
+    // already-accepted event is a no-op and must never be deferred, while a
+    // genuinely new request that would exceed the window is rejected before
+    // anything is written. The acceptance instant is read once and stamped onto
+    // the delivery rows, so the window this request occupies is measured on the
+    // same clock that decides whether it fits.
+    const acceptedAt = now();
+    const volume = await checkVolumeBudget(
+      tx,
+      recipients.length,
+      acceptedAt,
+      volumeOverride,
+    );
+    if (!volume.allowed) {
+      return {
+        accepted: false as const,
+        code: "volume_exceeded" as const,
+        retryAfterMs: volume.retryAfterMs,
+      };
+    }
+
     // Serialize with registration and deletion for every named Recipient. A
     // deletion that raced this publish would otherwise purge first and commit
     // while this transaction still saw the Recipient row, then insert delivery
@@ -147,6 +187,10 @@ async function acceptEvent(
       recipients.map((recipientId) => ({
         eventId: event.eventId,
         recipientId,
+        // Stamped from the acceptance clock so the volume window and the
+        // rows it counts share one clock (see the volume check above).
+        createdAt: acceptedAt,
+        nextAttemptAt: acceptedAt,
       })),
     );
 

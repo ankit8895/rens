@@ -47,6 +47,26 @@ model EventRecipientDelivery {
   @@unique([eventId, recipientId])
   @@index([recipientId])
   @@index([status, nextAttemptAt])
+  // The pre-acceptance volume limit counts deliveries accepted in a rolling
+  // window, so that read needs a leading index on the acceptance instant.
+  @@index([createdAt])
+}
+
+/// One recorded operator action on notification work. It is the audit trail
+/// for privileged recovery: who redrove which event-recipient pair and what
+/// happened. Content-free, and deliberately without foreign keys so it survives
+/// deletion of the Recipient or settlement of the event it describes.
+model OperatorAction {
+  id          Int      @id @default(autoincrement())
+  operatorId  String
+  action      String
+  eventId     String
+  recipientId String
+  outcome     String
+  createdAt   DateTime @default(now()) @onCreate(now())
+
+  @@index([eventId, recipientId])
+  @@index([createdAt])
 }
 
 model Notification {

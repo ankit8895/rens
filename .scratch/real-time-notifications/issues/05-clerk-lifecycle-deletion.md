@@ -14,11 +14,12 @@
   completes with a recorded failure instead of a silent success. See
   [ADR-0003](../../../docs/adr/0003-per-recipient-delivery-work.md) and
   [ADR-0006](../../../docs/adr/0006-clerk-deletion-and-tombstones.md).
-- [ ] A minimal tombstone for the deleted Clerk user ID is retained indefinitely and prevents pending work and redrive from creating the Inbox again.
+- [x] A minimal tombstone for the deleted Clerk user ID is retained indefinitely and prevents pending work and redrive from creating the Inbox again.
   The tombstone and its guard are in place (`registerRecipient` refuses a
-  tombstoned identity; `isRecipientDeleted` is the check redrive must use). The
-  **redrive** half is ticket 06's work and is untested here because redrive does
-  not exist yet; this line stays open until 06 lands.
+  tombstoned identity; `isRecipientDeleted` is the check redrive must use).
+  Ticket 06's `redriveTerminalDelivery` now performs that check inside its
+  transaction and refuses a tombstoned Recipient with `recipient_deleted`; see
+  `tests/integration/operator-redrive.test.ts`.
 - [x] Events for other recipients continue independently when one Recipient is deleted.
 - [x] A tombstoned identity that still holds a valid session sees a deleted-account state in the Inbox, not an Activate form.
   The tombstone refuses re-registration, so the form would be a dead end: clicking it re-renders the same form forever. `InboxContent` reads `isRecipientDeleted` and renders the deleted notice instead (`app/inbox/inbox-content.tsx`); `tests/e2e/publish-to-inbox.test.ts` covers it. This is the user-facing half of the retained tombstone, and [ADR-0006](../../../docs/adr/0006-clerk-deletion-and-tombstones.md) records it as a consequence.

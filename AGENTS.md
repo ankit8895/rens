@@ -16,7 +16,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   it carries this repo's aliases and the `server-only` stub.
 - Probe behaviour with `node tools/mutate.mjs <file> <find> <replace>`, then
   `--restore`. The substitution is exact-string, not a regex.
-- `npm run check` runs typecheck and lint; `npm test` needs `DATABASE_URL`.
+- `npm run check` is typecheck + lint + `check:guards`. The guards and probes
+  need no database, so they are the cheap verification loop; only `npm test`
+  needs `DATABASE_URL`.
 - In `/code-review`, capture the diff command; let the axis sub-agents read the
   diff. Loading it into the lead's context defeats the split.
 

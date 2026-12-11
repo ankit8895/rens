@@ -39,3 +39,11 @@ _Avoid_: Finish, close (for event completion)
 **Tombstone**:
 A minimal, retained marker for a deleted Clerk user ID that prevents pending or retried work from recreating that user's inbox.
 _Avoid_: Deleted account record
+
+**Redrive**:
+An authorized, audited operator action that reopens one terminal Delivery by its stable event–recipient identity so the delivery pass retries it. It cannot duplicate an already delivered Notification and is forbidden for a tombstoned Recipient.
+_Avoid_: Retry (redrive is the deliberate operator recovery; a retry is the automatic backoff)
+
+**Volume limit**:
+A configurable bound on how many Deliveries may be accepted in a rolling window, applied before durable acceptance. A request over the limit is deferred (a retryable response) and never revokes or discards accepted work.
+_Avoid_: Rate limit (the limit bounds accepted delivery work, not requests)

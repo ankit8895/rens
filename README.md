@@ -205,4 +205,50 @@ interval before it is re-established. The polling delivery worker (above)
 should run in the same deployment; it is what turns an accepted event into the
 Notification that then triggers a live signal.
 
+## Operator recovery and volume controls
+
+Delivery work that reaches a terminal outcome stays durable and inspectable. For
+a live Recipient, settlement keeps the event content, so an operator can recover
+it after correcting the cause.
+
+- `src/notifications/recovery.ts` exposes `redriveTerminalDelivery(operatorId,
+  eventId, recipientId)`. It reopens one terminal Delivery by its stable
+  event–recipient identity and returns the event to `pending`, so the ordinary
+  delivery pass retries it. Redrive cannot create a second Notification for the
+  pair, is refused when the pair already has one, is refused for a tombstoned
+  (deleted) Recipient, and is refused when settlement has discarded the content.
+- Authorization is the `NOTIFICATIONS_OPERATOR_IDS` allowlist (comma-separated);
+  an unset list authorizes no one. Every authorized attempt writes an
+  `OperatorAction` audit row in the same transaction as the state change, with
+  the actor, the pair, and the outcome. An unauthorized caller is refused and
+  audited nothing. Both `redriveTerminalDelivery` and the inspection reads are
+  server-only operator interfaces: a static check confirms no `app/` entrypoint
+  reaches them.
+- `src/notifications/operations.ts` provides content-free inspection:
+  `getOperationalMetrics` (counts of pending/complete events and
+  pending/delivered/terminal deliveries), `listTerminalFailures` (sanitized error
+  codes, paginated), and `getEventDeliveryReport` (one event's per-Recipient
+  status). None selects notification title or message. Monitoring vendor
+  selection remains deployment-specific; see
+  [ADR-0007](docs/adr/0007-operator-recovery-and-volume-limits.md).
+- Volume is bounded before acceptance. `publishProductEvent` counts Deliveries
+  accepted in a rolling window and returns
+  `{ accepted: false, code: "volume_exceeded", retryAfterMs }` when a new request
+  would exceed it, writing nothing. The window and budget are
+  `NOTIFICATIONS_VOLUME_WINDOW_MS` / `NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW`
+  (default 60s / 10000). An exact retry of accepted work is still a no-op, and
+  accepted work is never revoked or discarded.
+
+```ts
+import { redriveTerminalDelivery } from "@/src/notifications/recovery";
+import { listTerminalFailures } from "@/src/notifications/operations";
+
+// After correcting a persistent fault, an operator recovers one pair:
+await redriveTerminalDelivery(operatorId, eventId, recipientId);
+
+// Or inspects what is terminal without reading notification content:
+const { failures } = await listTerminalFailures({ limit: 50 });
+```
+
+
 

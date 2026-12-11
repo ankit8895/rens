@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run check:guards",
-    "check:guards": "vitest run tests/e2e/publish-boundary.test.ts tests/e2e/identity-documentation.test.ts tests/e2e/test-hygiene.test.ts",
+    "check:guards": "vitest run tests/guards",
     "check:mirror": "node tools/check-skill-mirror.mjs",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -35,7 +35,11 @@ export type InboxNotification = {
   readAt: string | null;
 };
 
-export type EventRejectionCode =
+/**
+ * A rejection code that means "this envelope is wrong", as opposed to the
+ * retryable pre-acceptance `volume_exceeded` deferral.
+ */
+export type EnvelopeRejectionCode =
   | "invalid_event"
   | "invalid_recipient"
   | "unsafe_destination"
@@ -43,9 +47,15 @@ export type EventRejectionCode =
   | "content_too_large"
   | "conflicting_event";
 
+/**
+ * How a publish ended. `volume_exceeded` is a pre-acceptance deferral: no work
+ * was accepted, and `retryAfterMs` says when the rolling window may have room
+ * again. Every other rejection is a contract violation the producer must fix.
+ */
 export type PublishResult =
   | { accepted: true; eventId: string }
-  | { accepted: false; code: EventRejectionCode };
+  | { accepted: false; code: EnvelopeRejectionCode }
+  | { accepted: false; code: "volume_exceeded"; retryAfterMs: number };
 
 /**
  * Upper bounds applied before durable acceptance. They keep producer contracts
@@ -71,7 +81,12 @@ const DEFAULT_LIMITS: NotificationLimits = {
   maxRecipientIdLength: 200,
 };
 
-function intFromEnv(name: string, fallback: number): number {
+/**
+ * Reads a positive integer from the environment, falling back to `fallback`
+ * for an absent, malformed, or non-positive value. Shared by the envelope
+ * limits and the volume limits so the two configs read the same way.
+ */
+export function positiveIntFromEnv(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined) return fallback;
 
@@ -95,7 +110,7 @@ export function notificationLimits(): NotificationLimits {
     keyof NotificationLimits,
     string,
   ][]) {
-    limits[field] = intFromEnv(name, DEFAULT_LIMITS[field]);
+    limits[field] = positiveIntFromEnv(name, DEFAULT_LIMITS[field]);
   }
   return limits;
 }
@@ -106,7 +121,7 @@ const EVENT_TYPE = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/;
 export function validateProductEvent(
   input: unknown,
   limits: NotificationLimits = notificationLimits(),
-): EventRejectionCode | null {
+): EnvelopeRejectionCode | null {
   if (typeof input !== "object" || input === null) {
     return "invalid_event";
   }
