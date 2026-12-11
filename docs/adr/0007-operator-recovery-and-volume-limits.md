@@ -23,7 +23,7 @@ delivery pass then retries the pair, and settlement completes the event again.
   audit row** — there is no trustworthy actor to record.
 - **Every authorized attempt is audited, in the same transaction.** An
   `OperatorAction` row records the actor, action, event, Recipient, and outcome
-  (including a refusal such as `blocked_deleted` or `already_delivered`). The row
+  (including a refusal such as `recipient_deleted` or `already_delivered`). The row
   and the reopen commit together, so an action cannot be lost or reported
   without its effect. The table is content-free by construction and has no
   foreign keys, so it survives settlement of the event or deletion of the

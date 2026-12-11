@@ -18,6 +18,9 @@ const recipients = [healthy, failing];
 
 const nextPoll = () => new Date(Date.now() + 60_000);
 
+/** Metrics read before this suite seeds, so assertions can compare a delta. */
+let beforeMetrics: Awaited<ReturnType<typeof getOperationalMetrics>>;
+
 const strategy = async (claim: { recipientId: string }) =>
   claim.recipientId === failing
     ? ({ outcome: "terminal" as const, errorCode: "invalid_recipient" })
@@ -25,6 +28,10 @@ const strategy = async (claim: { recipientId: string }) =>
 
 beforeAll(async () => {
   await cleanupNotificationTestData({ recipientIds: recipients, eventIds: [eventId] });
+  // Baseline before this suite seeds anything, so the metrics assertion below
+  // measures the seeded work's delta rather than rows other suites happen to
+  // have left behind.
+  beforeMetrics = await getOperationalMetrics();
   await registerRecipient(healthy);
   await registerRecipient(failing);
   await publishProductEvent({
@@ -46,11 +53,16 @@ describe("operator inspection", () => {
   it("reports metrics that count the durable work", async () => {
     const metrics = await getOperationalMetrics();
 
-    // At least the seeded event's deliveries exist; the healthy one delivered,
-    // the failing one is terminal.
-    expect(metrics.deliveries.delivered).toBeGreaterThanOrEqual(1);
-    expect(metrics.deliveries.terminal).toBeGreaterThanOrEqual(1);
-    expect(metrics.events.pending + metrics.events.complete).toBeGreaterThanOrEqual(1);
+    // One seeded event, one delivered delivery, one terminal delivery. Compare
+    // the delta against the pre-seed baseline so a row another suite left in the
+    // shared database cannot satisfy the assertion on the seeded work's behalf.
+    expect(metrics.deliveries.delivered - beforeMetrics.deliveries.delivered).toBe(1);
+    expect(metrics.deliveries.terminal - beforeMetrics.deliveries.terminal).toBe(1);
+    expect(
+      metrics.events.pending +
+        metrics.events.complete -
+        (beforeMetrics.events.pending + beforeMetrics.events.complete),
+    ).toBe(1);
   });
 
   it("lists terminal failures with a sanitized error code and no content", async () => {

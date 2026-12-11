@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
 import { getEventDeliveryState } from "../../src/notifications/status";
-import { DEFAULT_VOLUME_LIMITS } from "../../src/notifications/volume";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 
 const recipient = "user_test_ticket06_volume_20261211";
@@ -113,12 +112,82 @@ describe("pre-acceptance volume limits", () => {
     }
     await expect(getEventDeliveryState(retryEventId)).resolves.toBeNull();
   });
+
+  it("makes room at exactly now + retryAfterMs", async () => {
+    // The window is inclusive at windowStart, so retryAfterMs must point one
+    // millisecond past it. A retry at exactly the advertised instant has to
+    // fit; otherwise the contract of `retryAfterMs` is off by one and a caller
+    // that honours it is deferred again.
+    //
+    // A fixed base clock, not `Date.now()`: the boundary is a single
+    // millisecond, so a wall clock read between the publishes would make the
+    // verdict depend on how long the test took.
+    const clockBase = Date.now();
+    const clock = (ms: number) => () => new Date(clockBase + ms);
+
+    const anchorId = `${eventPrefix}_retry_anchor`;
+    const deferredId = `${eventPrefix}_retry_at`;
+    const retryId = `${eventPrefix}_retry_fit`;
+
+    // Start from an empty window so this test does not depend on what the
+    // earlier cases accepted (the budget is global, not per-event).
+    await cleanupNotificationTestData({ eventIdPrefixes: [eventPrefix] });
+
+    await expect(
+      publishProductEvent(
+        { ...base, eventId: anchorId },
+        { volume: limits, now: clock(0) },
+      ),
+    ).resolves.toEqual({ accepted: true, eventId: anchorId });
+
+    const deferred = await publishProductEvent(
+      { ...base, eventId: deferredId },
+      { volume: limits, now: clock(1_000) },
+    );
+    expect(deferred).toMatchObject({ accepted: false, code: "volume_exceeded" });
+    const retryAfterMs =
+      deferred.accepted === false && "retryAfterMs" in deferred
+        ? deferred.retryAfterMs
+        : 0;
+    expect(retryAfterMs).toBeGreaterThan(0);
+
+    await expect(
+      publishProductEvent(
+        { ...base, eventId: retryId },
+        { volume: limits, now: clock(1_000 + retryAfterMs) },
+      ),
+    ).resolves.toEqual({ accepted: true, eventId: retryId });
+  });
 });
 
 describe("shipped volume defaults", () => {
-  it("configures a finite default budget rather than rejecting or accepting without bound", () => {
-    expect(DEFAULT_VOLUME_LIMITS.maxDeliveriesPerWindow).toBeGreaterThan(0);
-    expect(DEFAULT_VOLUME_LIMITS.windowMs).toBeGreaterThan(0);
+  it("accepts ordinary work with no volume env and no override", async () => {
+    // The shipped default itself: this path sets no env var and passes no
+    // override, so it exercises DEFAULT_VOLUME_LIMITS through `volumeLimits()`.
+    // A default that regressed to zero (or a broken default read) would defer
+    // this publish, so the assertion can fail on behaviour, not just on the
+    // constant's text.
+    const eventId = `${eventPrefix}_default_first`;
+    const savedBudget = process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"];
+    const savedWindow = process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"];
+    delete process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"];
+    delete process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"];
+    try {
+      await cleanupNotificationTestData({ eventIdPrefixes: [eventPrefix] });
+      await expect(
+        publishProductEvent({ ...base, eventId }, { now: at(0) }),
+      ).resolves.toEqual({ accepted: true, eventId });
+    } finally {
+      if (savedBudget !== undefined) {
+        process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"] = savedBudget;
+      }
+      if (savedWindow !== undefined) {
+        process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"] = savedWindow;
+      }
+      // Remove only this test's event; the shared Recipient stays registered for
+      // the tests that follow (the suite's afterAll removes it).
+      await cleanupNotificationTestData({ eventIds: [eventId] });
+    }
   });
 
   it("applies the configured limits when no explicit limit is passed", async () => {

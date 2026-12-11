@@ -44,6 +44,13 @@ export type RedriveRejectionCode =
   | "content_unavailable"
   | "recipient_deleted";
 
+/**
+ * The outcome an authorized attempt records. A redrive either reopens the pair
+ * (`redriven`) or is refused with one of the rejection codes; `unauthorized` is
+ * excluded because an unauthorized caller writes no audit row at all.
+ */
+export type AuditOutcome = RedriveRejectionCode | "redriven";
+
 export type RedriveResult =
   | { redriven: true; eventId: string; recipientId: string }
   | { redriven: false; code: RedriveRejectionCode };
@@ -91,9 +98,7 @@ export async function redriveTerminalDelivery(
   return db.transaction(async (tx) => {
     await lockRecipient(tx, recipientId);
 
-    const record = async (
-      outcome: string,
-    ): Promise<void> => {
+    const record = async (outcome: AuditOutcome): Promise<void> => {
       await tx.orm.public.OperatorAction.create({
         operatorId,
         action: OPREDRIVE_ACTION,
@@ -186,7 +191,8 @@ export type OperatorActionRecord = {
   action: string;
   eventId: string;
   recipientId: string;
-  outcome: string;
+  /** One of `AuditOutcome`; the column is text, so it is narrowed at the read. */
+  outcome: AuditOutcome;
   createdAt: string;
 };
 
@@ -197,10 +203,14 @@ export type OperatorActionRecord = {
  * (who redrove which pair, and how it ended), so — like redrive itself — it must
  * be reached only from a trusted operator process, never an `app/` entrypoint.
  * The module performs no authorization of its own; the caller is responsible.
+ *
+ * `limit` is clamped to 1..200 the same way `listTerminalFailures` clamps its
+ * page size, so a privileged read can never be unbounded.
  */
 export async function listOperatorActions(
   { limit = 100 }: { limit?: number } = {},
 ): Promise<OperatorActionRecord[]> {
+  const pageSize = Math.min(Math.max(limit, 1), 200);
   const rows = await db.orm.public.OperatorAction.select(
     "id",
     "operatorId",
@@ -212,11 +222,12 @@ export async function listOperatorActions(
   )
     .orderBy((row) => row.createdAt.desc())
     .orderBy((row) => row.id.desc())
-    .limit(limit)
+    .limit(pageSize)
     .all();
 
   return rows.map((row) => ({
     ...row,
+    outcome: row.outcome as AuditOutcome,
     createdAt: row.createdAt.toISOString(),
   }));
 }

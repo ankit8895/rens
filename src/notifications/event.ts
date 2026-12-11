@@ -47,8 +47,6 @@ export type EnvelopeRejectionCode =
   | "content_too_large"
   | "conflicting_event";
 
-export type EventRejectionCode = EnvelopeRejectionCode | "volume_exceeded";
-
 /**
  * How a publish ended. `volume_exceeded` is a pre-acceptance deferral: no work
  * was accepted, and `retryAfterMs` says when the rolling window may have room

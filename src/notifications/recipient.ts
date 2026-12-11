@@ -17,14 +17,21 @@ function requireUserId(clerkUserId: string): void {
 }
 
 /**
+ * The queryable surface shared by the client and a transaction: both expose the
+ * same `orm` member. A tombstone lookup needs nothing else, so one definition
+ * serves the transaction-scoped and the standalone form.
+ */
+type TombstoneQueryable = { readonly orm: typeof db.orm };
+
+/**
  * Looks up the tombstone for an identity within the caller's transaction. A
  * single row is all this module ever needs; the tombstone carries no content.
  */
 async function findTombstone(
-  tx: Transaction,
+  queryable: TombstoneQueryable,
   clerkUserId: string,
 ): Promise<{ id: string } | null> {
-  return tx.orm.public.RecipientTombstone
+  return queryable.orm.public.RecipientTombstone
     .select("id")
     .first({ id: clerkUserId });
 }
@@ -74,11 +81,7 @@ export async function isRecipientRegistered(
  * `clerkUserId` must be a verified Clerk user ID (see the module contract).
  */
 export async function isRecipientDeleted(clerkUserId: string): Promise<boolean> {
-  const tombstone = await db.orm.public.RecipientTombstone
-    .select("id")
-    .first({ id: clerkUserId });
-
-  return tombstone !== null;
+  return (await findTombstone(db, clerkUserId)) !== null;
 }
 
 /**

@@ -81,10 +81,17 @@ export async function checkVolumeBudget(
     .offset(overflow - 1)
     .first();
 
+  // The window is closed at both ends: `windowStart` is inclusive, so the oldest
+  // overflow row still counts at exactly `createdAt + windowMs`. Report the
+  // first instant it is genuinely outside the window (`+ 1`), or a retry at
+  // exactly `retryAfterMs` would be deferred again.
   const retryAfterMs =
     lastToExpire === null
       ? limits.windowMs
-      : Math.max(1, lastToExpire.createdAt.getTime() + limits.windowMs - now.getTime());
+      : Math.max(
+          1,
+          lastToExpire.createdAt.getTime() + limits.windowMs - now.getTime() + 1,
+        );
 
   return { allowed: false, retryAfterMs };
 }

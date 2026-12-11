@@ -46,8 +46,9 @@ recorded in [ADR-0007](../../../docs/adr/0007-operator-recovery-and-volume-limit
   acceptance instant is stamped on the rows so the window shares one clock. An
   exact retry is still a no-op; accepted work is never revoked or discarded.
 - **Boundary guard.** `tests/e2e/operator-boundary.test.ts` (added to
-  `check:guards`) fails if any `app/` entrypoint names
-  `redriveTerminalDelivery` or `getOperationalMetrics`.
+  `check:guards`) fails if any `app/` entrypoint names any of the five
+  privileged exports: `redriveTerminalDelivery`, `getOperationalMetrics`,
+  `listTerminalFailures`, `getEventDeliveryReport`, or `listOperatorActions`.
 
 Tests: `tests/integration/{operator-redrive,operator-inspection,publish-volume-limits}.test.ts`.
 Every new guard was proven red-capable with `tools/mutate.mjs` (authorization,

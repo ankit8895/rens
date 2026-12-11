@@ -79,6 +79,15 @@ afterAll(async () => {
 });
 
 describe("operator redrive authorization", () => {
+  it("clamps the privileged audit read's limit like the failure read does", async () => {
+    // `listOperatorActions` is a privileged read; an unbounded or negative
+    // limit must not reach the database. The sibling `listTerminalFailures`
+    // clamps to 1..200, and this read must behave the same way.
+    await expect(listOperatorActions({ limit: -1 })).resolves.toBeInstanceOf(
+      Array,
+    );
+  });
+
   it("refuses an operator who is not on the configured allowlist, and audits nothing", async () => {
     await expect(
       redriveTerminalDelivery(unauthorizedOperator, liveEventId, liveRecipient),

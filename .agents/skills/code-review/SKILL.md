@@ -83,7 +83,7 @@ End with a one-line summary: total findings per axis, and the worst issue _withi
 
 ### 6. Number the findings into a file
 
-Give every finding a stable ID and write them to `.scratch/<feature-slug>/review.md`, newest review on top. The ID is what a later fix or a `/diagnosing-bugs` run names, so the user never has to retype a finding's prose to hand it on.
+Give every finding a stable ID and write them to `.scratch/<feature-slug>/review.md`, as a new section at the top. Read the file first and insert the new review above the existing one; a full-file write replaces the prior review, which is the history the IDs are meant to outlive. The ID is what a later fix or a `/diagnosing-bugs` run names, so the user never has to retype a finding's prose to hand it on.
 
 ```markdown
 # Review 2026-12-11 — <fixed point>..HEAD

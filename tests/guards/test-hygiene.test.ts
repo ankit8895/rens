@@ -29,6 +29,44 @@ const testFiles = sourceFiles(testsDirectory).map((path) => ({
   source: readFileSync(path, "utf8"),
 }));
 
+/**
+ * Everything a documented identifier may name: shipped code, tests, migrations.
+ * This guard file is excluded for the same reason it is excluded from
+ * `scannedTests` below: it quotes the stale names its own comments describe.
+ */
+const implementationSource = [
+  ...sourceFiles(srcDirectory),
+  ...sourceFiles(join(process.cwd(), "app")),
+  ...sourceFiles(testsDirectory),
+  ...sourceFiles(join(process.cwd(), "migrations")),
+]
+  .filter((path) => repoRelative(path) !== "tests/guards/test-hygiene.test.ts")
+  .map((path) => readFileSync(path, "utf8"))
+  .join("\n");
+
+const adrDirectory = join(process.cwd(), "docs", "adr");
+const adrFiles = readdirSync(adrDirectory, { withFileTypes: true })
+  .filter((entry) => entry.isFile() && /\.md$/.test(entry.name))
+  .map((entry) => {
+    const path = join(adrDirectory, entry.name);
+    return { path: repoRelative(path), source: readFileSync(path, "utf8") };
+  });
+
+/**
+ * An identifier a design doc names: a backticked `snake_case` token, which is
+ * how an ADR writes a status code, an audit outcome, a Postgres function, or a
+ * channel name. A camelCase symbol is prose, not a contract; a SQL table name
+ * is written `Recipient` and carries no underscore.
+ */
+const DOCUMENTED_IDENTIFIER = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g;
+
+/**
+ * Known doc identifiers with no code occurrence, each with the reason the name
+ * lives only in prose. Prefer renaming the code to match the doc; the list is
+ * the debt, not the rule.
+ */
+const DOCUMENTED_IDENTIFIER_BASELINE = new Set<string>([]);
+
 // One copy of each banned pattern, joined from fragments so this file never
 // matches its own scan (a fixture written as a literal would flag itself).
 const RESOLVES_DEFINED = ["\\.resolves\\.", "toBeDefined", "\\(\\)"].join("");
@@ -43,7 +81,7 @@ const RAW_READ = [
  * banned patterns out, and its own fixtures would otherwise flag it.
  */
 const scannedTests = testFiles.filter(
-  ({ path }) => path !== "tests/e2e/test-hygiene.test.ts",
+  ({ path }) => path !== "tests/guards/test-hygiene.test.ts",
 );
 
 /**
@@ -109,7 +147,36 @@ describe("test hygiene", () => {
     expect(
       ["db.orm.public.", "EventRecipientDelivery", '\n      .select("id")'].join(""),
     ).toMatch(new RegExp(RAW_READ));
+    expect(["`", "recipient_deleted", "`"].join("")).toMatch(
+      new RegExp(DOCUMENTED_IDENTIFIER),
+    );
     expect(testFiles.length).toBeGreaterThan(0);
     expect(sourceFiles(srcDirectory).length).toBeGreaterThan(0);
+    expect(adrFiles.length).toBeGreaterThan(0);
+  });
+
+  it("names only identifiers that exist in the code", () => {
+    // An ADR is binding: it is cited from CODING_STANDARDS.md, so a code name
+    // it states is a contract the reviewer holds the code to. A rename that
+    // leaves the doc stale then turns the ADR against the shipped behaviour.
+    //
+    // `docs/adr/0007` shipped a refusal outcome the code never used, then the
+    // code was renamed and the doc was not, and two commits carried the stale
+    // name — the review that renamed it missed the doc, and so did the next
+    // one. A name the code never spells is drift in one direction or the other.
+    const offenders = adrFiles.flatMap(({ path, source }) =>
+      [...source.matchAll(DOCUMENTED_IDENTIFIER)]
+        .map((match) => match[1])
+        .filter((name) => !DOCUMENTED_IDENTIFIER_BASELINE.has(name))
+        .filter((name) => !implementationSource.includes(name))
+        .map((name) => `${path}: \`${name}\``),
+    );
+
+    expect(
+      offenders,
+      "an identifier a design doc names must occur in the code; a rename that " +
+        "leaves the ADR stale makes a binding document contradict the shipped " +
+        "behaviour",
+    ).toEqual([]);
   });
 });

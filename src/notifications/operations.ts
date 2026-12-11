@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "../prisma/db";
+import { Delivery } from "./event";
 
 /*
  * Module contract: every `recipientId` / identity this module reports comes
@@ -21,7 +22,7 @@ export type OperationalMetrics = {
   events: { pending: number; complete: number };
   /** Delivery units by state, across every event. */
   deliveries: DeliveryStatusCounts;
-  /** Terminal failures older than the retention insight cares about. */
+  /** Tombstoned (deleted) Recipient identities retained for suppression. */
   tombstonedRecipients: number;
 };
 
@@ -39,13 +40,13 @@ export async function getOperationalMetrics(): Promise<OperationalMetrics> {
   ]);
 
   const [pending, delivered, terminal, tombstoned] = await Promise.all([
-    db.orm.public.EventRecipientDelivery.where({ status: "pending" }).aggregate(
+    db.orm.public.EventRecipientDelivery.where({ status: Delivery.pending }).aggregate(
       (aggregate) => ({ count: aggregate.count() }),
     ),
-    db.orm.public.EventRecipientDelivery.where({ status: "delivered" }).aggregate(
+    db.orm.public.EventRecipientDelivery.where({ status: Delivery.delivered }).aggregate(
       (aggregate) => ({ count: aggregate.count() }),
     ),
-    db.orm.public.EventRecipientDelivery.where({ status: "terminal" }).aggregate(
+    db.orm.public.EventRecipientDelivery.where({ status: Delivery.terminal }).aggregate(
       (aggregate) => ({ count: aggregate.count() }),
     ),
     db.orm.public.RecipientTombstone.aggregate((aggregate) => ({
@@ -128,7 +129,7 @@ export async function listTerminalFailures(
     "lastErrorCode",
     "updatedAt",
   )
-    .where({ status: "terminal" })
+    .where({ status: Delivery.terminal })
     .orderBy((row) => row.updatedAt.desc())
     .orderBy((row) => row.id.desc());
 
