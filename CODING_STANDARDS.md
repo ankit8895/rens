@@ -4,6 +4,11 @@ Rules the reviewer enforces that no linter can. Mechanical rules (syntax, import
 formatting, types) live in `eslint`, `tsc`, and the pre-commit hook; do not
 restate them here.
 
+The static guards in `tests/e2e/` (`publish-boundary`, `identity-documentation`,
+`test-hygiene`) encode the boundaries below as executable checks. They need no
+database; `npm run check:guards` and the pre-commit hook run them, and `check`
+includes them. A new mechanical rule belongs there, not in this file.
+
 ## Use the vendored library checklists
 
 This repo vendors authoritative, version-matched references for its two
@@ -39,10 +44,16 @@ mirror that several harnesses read.
 ## Tests
 
 - Test at an approved seam, through the public interface, never by reaching into
-  internals or asserting through a side channel.
+  internals or asserting through a side channel. Read delivery state through
+  `getEventDeliveryState` / `getEventContent` / `getDeliveryOutcome`, not a
+  `.select` on `EventRecipientDelivery` or `ProductEventOutbox`
+  (`tests/e2e/test-hygiene.test.ts` enforces this). Writing those tables in
+  setup is fine; it is a read that the seam exists to replace.
 - Expected values come from an independent source of truth, not recomputed the
   way the code does. A test that cannot fail if the behavior regresses is not a
-  test.
+  test. An assertion a type already guarantees — `.resolves.toBeDefined()` on a
+  promise that resolves to an object — is not a test
+  (`tests/e2e/test-hygiene.test.ts` enforces this).
 - A regression test for a default (for example, which clock a cutoff reads) must
   exercise the default, not an override that makes the assertion trivially true.
 - Prove a new test is red-capable: flip the behaviour it covers with

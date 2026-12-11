@@ -45,3 +45,7 @@ dist/
 
 # local diagnostic scripts and scratch probes
 /scratchpad/
+
+# `tools/mutate.mjs` keeps the pre-mutation source beside its target; it must
+# never be committed, because it would restore the old code over the fix.
+*.mutation.bak

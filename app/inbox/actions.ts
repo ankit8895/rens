@@ -8,7 +8,7 @@ import {
   markNotificationUnread,
   parseNotificationId,
 } from "@/src/notifications/inbox";
-import { registerRecipient } from "@/src/notifications/recipient";
+import { syncRecipientFromSession } from "@/src/notifications/lifecycle";
 
 /**
  * Every action derives the Inbox owner from the verified Clerk session. A
@@ -49,7 +49,9 @@ export async function ensureRecipientRegistered(): Promise<void> {
     return;
   }
 
-  await registerRecipient(userId);
+  // The session is verified, so this is also the session-driven registry
+  // sync. A tombstoned (deleted) identity is not re-registered.
+  await syncRecipientFromSession(userId);
   revalidatePath("/inbox");
 }
 

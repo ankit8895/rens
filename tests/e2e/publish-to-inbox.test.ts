@@ -2,7 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { processNotificationDeliveries } from "../../src/notifications/delivery";
 import { publishProductEvent } from "../../src/notifications/publish";
-import { registerRecipient } from "../../src/notifications/recipient";
+import {
+  deleteRecipient,
+  registerRecipient,
+} from "../../src/notifications/recipient";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 
 const session = vi.hoisted(() => ({
@@ -17,12 +20,15 @@ vi.mock("@clerk/nextjs/server", () => ({
 }));
 
 import { InboxContent } from "../../app/inbox/inbox-content";
+import { registerSessionRecipient } from "../../app/_components/inbox-session-sync";
+import * as inboxRegisterRoute from "../../app/inbox/register/route";
 
 const alice = "user_test_ticket01_e2e_alice_20261125";
 const bob = "user_test_ticket01_e2e_bob_20261125";
 const aliceEventId = "evt_test_ticket01_e2e_alice_20261125";
 const bobEventId = "evt_test_ticket01_e2e_bob_20261125";
 const plainTextEventId = "evt_test_ticket01_e2e_plain_text_20261125";
+const deletedUser = "user_test_ticket05_e2e_deleted_20261209";
 
 async function visitInbox(): Promise<string> {
   return renderToStaticMarkup(
@@ -37,14 +43,14 @@ beforeEach(() => {
 
 beforeAll(async () => {
   await cleanupNotificationTestData({
-    recipientIds: [alice, bob],
+    recipientIds: [alice, bob, deletedUser],
     eventIds: [aliceEventId, bobEventId, plainTextEventId],
   });
 });
 
 afterAll(async () => {
   await cleanupNotificationTestData({
-    recipientIds: [alice, bob],
+    recipientIds: [alice, bob, deletedUser],
     eventIds: [aliceEventId, bobEventId, plainTextEventId],
   });
 });
@@ -62,6 +68,45 @@ describe("trusted publish to authenticated Inbox", () => {
     session.userId = alice;
 
     expect(await visitInbox()).toContain("Activate your Inbox");
+  });
+
+  it("reaches a session-holding user once the session sync has registered them", async () => {
+    const sessionUser = "user_test_ticket05_e2e_session_sync_20261210";
+    const sessionEventId = "evt_test_ticket05_e2e_session_sync_20261210";
+    await cleanupNotificationTestData({
+      recipientIds: [sessionUser],
+      eventIds: [sessionEventId],
+    });
+
+    // A verified session registers through the session-sync route, not the
+    // Activate button. This is what makes a missed `user.created` webhook
+    // recoverable.
+    session.userId = sessionUser;
+    await expect(
+      registerSessionRecipient((url, init) => {
+        const { POST } = inboxRegisterRoute;
+        expect(url).toBe("/inbox/register");
+        expect(init).toEqual({ method: "POST" });
+        return POST();
+      }),
+    ).resolves.toBe(true);
+
+    // The producer can now address the user.
+    await expect(
+      publishProductEvent({
+        eventId: sessionEventId,
+        eventType: "account.welcome",
+        schemaVersion: 1,
+        recipients: [sessionUser],
+        title: "Welcome",
+        message: "Your Inbox is ready.",
+      }),
+    ).resolves.toEqual({ accepted: true, eventId: sessionEventId });
+
+    await cleanupNotificationTestData({
+      recipientIds: [sessionUser],
+      eventIds: [sessionEventId],
+    });
   });
 
   it("shows a new Notification from trusted server-side code to its Recipient", async () => {
@@ -132,5 +177,18 @@ describe("trusted publish to authenticated Inbox", () => {
     expect(html).toContain("&lt;strong&gt;message&lt;/strong&gt;");
     expect(html).not.toContain("<script>alert('title')</script>");
     expect(html).not.toContain("<strong>message</strong>");
+  });
+
+  it("tells a deleted identity it has no Inbox instead of offering activation", async () => {
+    await registerRecipient(deletedUser);
+    await deleteRecipient(deletedUser);
+    session.userId = deletedUser;
+
+    const html = await visitInbox();
+
+    expect(html).toContain("This account has been deleted");
+    // The tombstone would refuse re-registration, so offering Activate would
+    // be a dead end.
+    expect(html).not.toContain("Activate your Inbox");
   });
 });

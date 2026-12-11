@@ -13,6 +13,7 @@ import {
   envelopeDigestAtVersion,
   envelopeDigestFor,
 } from "./digest";
+import { lockRecipient } from "./lock";
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -110,6 +111,17 @@ async function acceptEvent(
       return settledDigest !== null && settledDigest === settled.envelopeDigest
         ? { accepted: true as const, eventId: event.eventId }
         : { accepted: false as const, code: "conflicting_event" as const };
+    }
+
+    // Serialize with registration and deletion for every named Recipient. A
+    // deletion that raced this publish would otherwise purge first and commit
+    // while this transaction still saw the Recipient row, then insert delivery
+    // work the purge never saw. Taking the same per-identity advisory lock (in
+    // a stable order, so two publishes cannot deadlock each other) makes the
+    // read-then-insert atomic with respect to deletion: whichever commits
+    // last sees the other's effect.
+    for (const recipientId of [...recipients].sort()) {
+      await lockRecipient(tx, recipientId);
     }
 
     const registered = await tx.orm.public.Recipient.select("id")

@@ -19,10 +19,15 @@ vi.mock("next/cache", () => ({
 }));
 
 import {
+  ensureRecipientRegistered,
   markAllAsRead,
   markRead,
   markUnread,
 } from "../../app/inbox/actions";
+import {
+  deleteRecipient,
+  isRecipientRegistered,
+} from "../../src/notifications/recipient";
 
 const owner = "user_test_ticket03_actions_20261202";
 const stranger = "user_test_ticket03_actions_stranger_20261202";
@@ -217,5 +222,22 @@ describe("Inbox read-state Server Actions", () => {
       eventIdPrefixes: [cutoffPrefix],
       recipientIds: [cutoffOwner],
     });
+  });
+
+  it("does not let an activation resurrect a deleted identity", async () => {
+    const deletedOwner = "user_test_ticket05_actions_deleted_20261209";
+    await cleanupNotificationTestData({ recipientIds: [deletedOwner] });
+
+    // Clerk reports the account deleted, retaining a tombstone.
+    await deleteRecipient(deletedOwner);
+
+    // A stale session still holds the Clerk user ID and visits the Inbox,
+    // which offers the Activate Inbox action.
+    session.userId = deletedOwner;
+    await ensureRecipientRegistered();
+
+    await expect(isRecipientRegistered(deletedOwner)).resolves.toBe(false);
+
+    await cleanupNotificationTestData({ recipientIds: [deletedOwner] });
   });
 });

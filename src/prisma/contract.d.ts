@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'6ca685315521f5e4674f38c17f4ac86db468675ab5c2e65d7427e4da158491f2'>;
+  StorageHashBase<'c5a678a70c74ab87e2e6ff26bf87201481172027bd4b18f7aa62a344c3e5b464'>;
 export type ExecutionHash =
-  ExecutionHashBase<'2251076c28a383ffa83c0a4d2c9448355cb68ef33a00c194e48632088df242b7'>;
+  ExecutionHashBase<'8303d4f441de9155e83e755ec6756e9e8435014cbcad7e4c3cfd553d4e311f88'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -353,6 +353,11 @@ export namespace Models {
     notifications: public_Notification[];
     readonly [RelationKeys]?: 'notifications';
   };
+  export type public_RecipientTombstone = {
+    deletedAt: FieldOutputTypes['public']['RecipientTombstone']['deletedAt'];
+    id: FieldOutputTypes['public']['RecipientTombstone']['id'];
+    readonly [RelationKeys]?: never;
+  };
 }
 
 export declare const models: {
@@ -361,6 +366,7 @@ export declare const models: {
     Notification: Models.public_Notification;
     ProductEventOutbox: Models.public_ProductEventOutbox;
     Recipient: Models.public_Recipient;
+    RecipientTombstone: Models.public_RecipientTombstone;
   };
 };
 
@@ -717,6 +723,28 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly RecipientTombstone: {
+              columns: {
+                readonly deletedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
         };
       };
@@ -741,6 +769,10 @@ type ContractBase = Omit<
       readonly model: 'ProductEventOutbox';
     };
     readonly Recipient: { readonly namespace: 'public' & NamespaceId; readonly model: 'Recipient' };
+    readonly RecipientTombstone: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'RecipientTombstone';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -1054,6 +1086,31 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly RecipientTombstone: {
+            readonly fields: {
+              readonly deletedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'RecipientTombstone';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly deletedAt: { readonly column: 'deletedAt' };
+                readonly id: { readonly column: 'id' };
+              };
+            };
+          };
         };
       };
     };
@@ -1168,6 +1225,18 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Recipient';
             readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'RecipientTombstone';
+            readonly field: 'deletedAt';
             readonly namespace: 'public';
           };
         },

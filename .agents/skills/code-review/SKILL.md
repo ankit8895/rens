@@ -81,6 +81,23 @@ Present the two reports under `## Standards` and `## Spec` headings, verbatim or
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
+### 6. Number the findings into a file
+
+Give every finding a stable ID and write them to `.scratch/<feature-slug>/review.md`, newest review on top. The ID is what a later fix or a `/diagnosing-bugs` run names, so the user never has to retype a finding's prose to hand it on.
+
+```markdown
+# Review 2026-12-11 — <fixed point>..HEAD
+
+## Standards
+- **S1** `<file>:<line>` — <finding> ([standard])
+
+## Spec
+- **P1** `<file>:<line>` — <finding> (`<spec line>`)
+```
+
+Prefix every Standards finding `S` and every Spec finding `P`. IDs are per review, not global: a fix or a diagnosis cites `review.md` and the ID together. Keep the IDs out of the prose reports you present; they exist to be referenced, not to be read.
+
+
 ## Why two axes
 
 A change can pass one axis and fail the other:

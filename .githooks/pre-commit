@@ -14,3 +14,19 @@ fi
 # A skill edit lands in `.claude/skills` and `.agents/skills` or not at all; the
 # mirror is otherwise unverified (AGENTS.md promises it byte-identical).
 npm run check:mirror
+
+# `tools/mutate.mjs` leaves the pre-mutation source at `<file>.mutation.bak`.
+# Committing one would silently restore the old code, so a staged or leftover
+# backup fails here. `--status` is the tool's own answer for a mutated tree.
+leftover=$(git ls-files --others --exclude-standard | grep -E '\.mutation\.bak$' || true)
+staged_bak=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.mutation\.bak$' || true)
+if [ -n "$leftover" ] || [ -n "$staged_bak" ]; then
+  echo "refusing: a .mutation.bak file is present or staged" >&2
+  echo "$leftover$staged_bak" | sed '/^$/d' >&2
+  echo "run \`node tools/mutate.mjs <file> --restore\` for each" >&2
+  exit 1
+fi
+
+# The static guards (boundary + identity contract + test hygiene) need no
+# database, so run them here rather than leaving them to the full suite.
+npm run check:guards
