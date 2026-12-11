@@ -19,6 +19,19 @@
     "prisma-database-setup": "off",
     "prisma-postgres": "off",
     "prisma-postgres-setup": "off",
-    "prisma-postgres-upgrade": "off"
+    "prisma-postgres-upgrade": "off",
+    "clerk:clerk": "user-invocable-only",
+    "clerk:clerk-backend-api": "user-invocable-only",
+    "clerk:clerk-billing": "user-invocable-only",
+    "clerk:clerk-cli": "user-invocable-only",
+    "clerk:clerk-custom-ui": "user-invocable-only",
+    "clerk:clerk-expo": "user-invocable-only",
+    "clerk:clerk-migrate": "user-invocable-only",
+    "clerk:clerk-nextjs-patterns": "user-invocable-only",
+    "clerk:clerk-orgs": "user-invocable-only",
+    "clerk:clerk-setup": "user-invocable-only",
+    "clerk:clerk-tanstack-patterns": "user-invocable-only",
+    "clerk:clerk-testing": "user-invocable-only",
+    "clerk:clerk-webhooks": "user-invocable-only"
   }
 }

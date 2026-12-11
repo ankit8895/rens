@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processNotificationDeliveries } from "../../src/notifications/delivery";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
-import { getEventDeliveryState } from "../../src/notifications/status";
+import { getEventContent, getEventDeliveryState } from "../../src/notifications/status";
 import { db } from "../../src/prisma/db";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 
@@ -53,9 +53,9 @@ describe("crash-safe settlement", () => {
     });
 
     // Payload was discarded because every Recipient succeeded.
-    const event = await db.orm.public.ProductEventOutbox
-      .select("title", "message")
-      .first({ eventId });
-    expect(event).toMatchObject({ title: null, message: null });
+    await expect(getEventContent(eventId)).resolves.toEqual({
+      title: null,
+      message: null,
+    });
   });
 });

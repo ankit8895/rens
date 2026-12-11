@@ -4,7 +4,10 @@ import {
 } from "../../src/notifications/delivery";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
-import { getEventDeliveryState } from "../../src/notifications/status";
+import {
+  getDeliveryOutcome,
+  getEventDeliveryState,
+} from "../../src/notifications/status";
 import { db } from "../../src/prisma/db";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { readWholeInbox } from "../helpers/inbox";
@@ -57,12 +60,9 @@ describe("recipient deleted after acceptance", () => {
 
     // The terminal failure is a permanent invalid-recipient outcome, not a
     // retryable one.
-    const delivery = await db.orm.public.EventRecipientDelivery
-      .select("status", "lastErrorCode")
-      .first({ eventId, recipientId: deleted });
-    expect(delivery).toMatchObject({
+    await expect(getDeliveryOutcome(eventId, deleted)).resolves.toEqual({
       status: "terminal",
-      lastErrorCode: "invalid_recipient",
+      errorCode: "invalid_recipient",
     });
 
     await expect(getEventDeliveryState(eventId)).resolves.toMatchObject({

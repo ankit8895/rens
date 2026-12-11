@@ -76,14 +76,19 @@ describe("Clerk lifecycle dispatch", () => {
   });
 
   it("ignores unrelated lifecycle events and payloads without an id", async () => {
-    await expect(
-      applyClerkLifecycleEvent({
-        type: "session.created",
-        data: { id: "sess_test_ticket05_20261209" },
-      }),
-    ).resolves.toBeUndefined();
-    await expect(
-      applyClerkLifecycleEvent({ type: "user.created", data: {} }),
-    ).resolves.toBeUndefined();
+    const unrelatedId = "sess_test_ticket05_20261209";
+    await cleanupNotificationTestData({ recipientIds: [unrelatedId] });
+
+    await applyClerkLifecycleEvent({
+      type: "session.created",
+      data: { id: unrelatedId },
+    });
+    await applyClerkLifecycleEvent({ type: "user.created", data: {} });
+
+    // The assertion is the absence of a Recipient, not just that the call
+    // resolved: a regression that registered the unrelated identity — or an
+    // empty-string one from the id-less payload — must fail here.
+    await expect(isRecipientRegistered(unrelatedId)).resolves.toBe(false);
+    await expect(isRecipientRegistered("")).resolves.toBe(false);
   });
 });

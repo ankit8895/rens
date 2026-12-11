@@ -41,6 +41,8 @@ jobs:
 
       - run: npm run check:mirror
 
+      - run: npm run check:guards
+
       - run: npm run lint
 
       - name: Apply migrations to the CI database

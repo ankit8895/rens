@@ -20,6 +20,8 @@ vi.mock("@clerk/nextjs/server", () => ({
 }));
 
 import { InboxContent } from "../../app/inbox/inbox-content";
+import { registerSessionRecipient } from "../../app/_components/inbox-session-sync";
+import * as inboxRegisterRoute from "../../app/inbox/register/route";
 
 const alice = "user_test_ticket01_e2e_alice_20261125";
 const bob = "user_test_ticket01_e2e_bob_20261125";
@@ -66,6 +68,45 @@ describe("trusted publish to authenticated Inbox", () => {
     session.userId = alice;
 
     expect(await visitInbox()).toContain("Activate your Inbox");
+  });
+
+  it("reaches a session-holding user once the session sync has registered them", async () => {
+    const sessionUser = "user_test_ticket05_e2e_session_sync_20261210";
+    const sessionEventId = "evt_test_ticket05_e2e_session_sync_20261210";
+    await cleanupNotificationTestData({
+      recipientIds: [sessionUser],
+      eventIds: [sessionEventId],
+    });
+
+    // A verified session registers through the session-sync route, not the
+    // Activate button. This is what makes a missed `user.created` webhook
+    // recoverable.
+    session.userId = sessionUser;
+    await expect(
+      registerSessionRecipient((url, init) => {
+        const { POST } = inboxRegisterRoute;
+        expect(url).toBe("/inbox/register");
+        expect(init).toEqual({ method: "POST" });
+        return POST();
+      }),
+    ).resolves.toBe(true);
+
+    // The producer can now address the user.
+    await expect(
+      publishProductEvent({
+        eventId: sessionEventId,
+        eventType: "account.welcome",
+        schemaVersion: 1,
+        recipients: [sessionUser],
+        title: "Welcome",
+        message: "Your Inbox is ready.",
+      }),
+    ).resolves.toEqual({ accepted: true, eventId: sessionEventId });
+
+    await cleanupNotificationTestData({
+      recipientIds: [sessionUser],
+      eventIds: [sessionEventId],
+    });
   });
 
   it("shows a new Notification from trusted server-side code to its Recipient", async () => {

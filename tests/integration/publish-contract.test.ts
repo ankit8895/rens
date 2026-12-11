@@ -3,6 +3,7 @@ import { digestKeys, envelopeDigestFor, canonicalEnvelope } from "../../src/noti
 import { notificationLimits } from "../../src/notifications/event";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
+import { getEventContent } from "../../src/notifications/status";
 import { db } from "../../src/prisma/db";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 
@@ -49,11 +50,7 @@ describe("conflicting event-ID reuse", () => {
       publishProductEvent({ ...base, recipients: ["someone-else"] }),
     ).resolves.toEqual({ accepted: false, code: "conflicting_event" });
 
-    const stored = await db.orm.public.ProductEventOutbox
-      .select("title", "message")
-      .where({ eventId })
-      .first();
-    expect(stored).toMatchObject({
+    await expect(getEventContent(eventId)).resolves.toEqual({
       title: "Original content",
       message: "The originally accepted message.",
     });

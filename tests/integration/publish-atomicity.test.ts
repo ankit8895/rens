@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publishProductEvent } from "../../src/notifications/publish";
 import { registerRecipient } from "../../src/notifications/recipient";
-import { db } from "../../src/prisma/db";
+import { getEventDeliveryState } from "../../src/notifications/status";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { readWholeInbox } from "../helpers/inbox";
 
@@ -38,11 +38,8 @@ describe("durable acceptance", () => {
 
     expect(result).toEqual({ accepted: false, code: "invalid_recipient" });
 
-    const outbox = await db.orm.public.ProductEventOutbox
-      .select("eventId")
-      .where({ eventId })
-      .all();
-    expect(outbox).toEqual([]);
+    // No outbox record was written, so no delivery state exists for the event.
+    await expect(getEventDeliveryState(eventId)).resolves.toBeNull();
     await expect(readWholeInbox(clerkUserId)).resolves.toEqual([]);
   });
 });

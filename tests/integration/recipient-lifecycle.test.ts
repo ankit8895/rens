@@ -11,7 +11,11 @@ import {
   isRecipientRegistered,
   registerRecipient,
 } from "../../src/notifications/recipient";
-import { getEventDeliveryState } from "../../src/notifications/status";
+import {
+  getDeliveryOutcome,
+  getEventContent,
+  getEventDeliveryState,
+} from "../../src/notifications/status";
 import { cleanupNotificationTestData } from "../helpers/cleanup";
 import { readWholeInbox } from "../helpers/inbox";
 
@@ -26,6 +30,10 @@ const concurrent = "user_test_ticket05_concurrent_20261209";
 const inboxEventId = "evt_test_ticket05_delete_20261209";
 const sharedEventId = "evt_test_ticket05_shared_20261209";
 const raceEventId = "evt_test_ticket05_race_20261209";
+
+// A poll a little after acceptance, so DB- and app-clock skew cannot leave a
+// just-accepted pair outside the due window.
+const nextPoll = () => new Date(Date.now() + 60_000);
 
 const allRecipients = [
   inboxOwner,
@@ -94,7 +102,7 @@ describe("Clerk user deletion", () => {
     await expect(isRecipientDeleted(repeatedDeletion)).resolves.toBe(true);
   });
 
-  it("purges recipient-specific pending work without blocking other recipients", async () => {
+  it("terminates the deleted recipient's pending work without blocking other recipients", async () => {
     await registerRecipient(purged);
     await registerRecipient(survivor);
 
@@ -110,15 +118,14 @@ describe("Clerk user deletion", () => {
 
     await deleteRecipient(purged);
 
-    // The deleted Recipient's pending delivery is gone, not left to spin. The
-    // event named both Recipients; only the survivor's delivery remains
-    // pending, so the count is 1 — a purged row is not settled into a terminal
-    // outcome, it is simply removed.
+    // The deleted Recipient's pending delivery is recorded terminal rather than
+    // left to spin, so the event stays visible to operators and can complete
+    // with a recorded failure. The survivor's delivery remains pending.
     await expect(getEventDeliveryState(sharedEventId)).resolves.toMatchObject({
       status: "pending",
       pending: 1,
       delivered: 0,
-      terminal: 0,
+      terminal: 1,
     });
 
     // The delivery pass processes the surviving Recipient and does not
@@ -167,8 +174,11 @@ describe("Clerk user deletion", () => {
 
     // The worker pass after the purge must not throw on the now-missing
     // delivery row (`update` on zero rows returns null, it does not raise) and
-    // must not rebuild the Inbox.
-    await expect(processNotificationDeliveries()).resolves.toBeDefined();
+    // must not rebuild the Inbox. There is nothing left to claim, so the pass
+    // reports exactly that rather than merely resolving.
+    await expect(processNotificationDeliveries()).resolves.toMatchObject({
+      claimed: 0,
+    });
     await expect(readWholeInbox(racing)).resolves.toEqual([]);
   });
 
@@ -190,14 +200,22 @@ describe("Clerk user deletion", () => {
     });
 
     // Run the real worker pass and the deletion together. The pass may claim
-    // the pair before the purge, or after; either way it must finish without a
-    // throw and leave the identity deleted with an empty Inbox.
-    await expect(
-      Promise.all([
-        processNotificationDeliveries(),
-        deleteRecipient(parallel),
-      ]),
-    ).resolves.toBeDefined();
+    // the pair before the purge, or after; either way it must finish and leave
+    // the identity deleted with an empty Inbox. The result is asserted, not
+    // just awaited: a pass that threw would reject and fail here, and a pass
+    // that claimed work after the purge did succeed in doing its job.
+    const [, deletionResult] = await Promise.all([
+      processNotificationDeliveries().then((result) => {
+        // The pass either saw the pair before the purge (claim 1, record it
+        // terminal) or after (claim 0). It must never claim it twice, and a
+        // deletion is a terminal outcome, so nothing is left retrying.
+        expect(result.retried).toBe(0);
+        expect(result.claimed).toBeLessThanOrEqual(1);
+        return result;
+      }),
+      deleteRecipient(parallel),
+    ]);
+    expect(deletionResult).toBe(true);
 
     await expect(readWholeInbox(parallel)).resolves.toEqual([]);
     await expect(isRecipientDeleted(parallel)).resolves.toBe(true);
@@ -264,5 +282,162 @@ describe("Clerk user deletion", () => {
     }
 
     await cleanupNotificationTestData({ recipientIds: [ordered] });
+  });
+
+  it("serializes a publish with a concurrent deletion on the same identity", async () => {
+    const interleaved = "user_test_ticket05_interleaved_20261211";
+    const interleavedEventId = "evt_test_ticket05_interleaved_20261211";
+    await cleanupNotificationTestData({
+      recipientIds: [interleaved],
+      eventIds: [interleavedEventId],
+    });
+    await registerRecipient(interleaved);
+
+    // Hold the per-Recipient lock the way `deleteRecipient` does for the length
+    // of its transaction, then start a publish for that identity. Publish takes
+    // the same lock before it reads the registry, so it must wait here rather
+    // than read the Recipient and insert work the concurrent purge would miss.
+    const holder = new Client({ connectionString: process.env["DATABASE_URL"]! });
+    await holder.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [interleaved],
+      );
+
+      let publishDone = false;
+      const publishing = publishProductEvent({
+        eventId: interleavedEventId,
+        eventType: "account.notice",
+        schemaVersion: 1,
+        recipients: [interleaved],
+        title: "Interleaved",
+        message: "A publish racing the deletion's lock.",
+      }).then((result) => {
+        publishDone = true;
+        return result;
+      });
+
+      // Blocked behind the lock: it cannot have read the registry yet.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(publishDone).toBe(false);
+
+      // Finish the deletion under the same lock: tombstone and purge.
+      await holder.query(
+        'INSERT INTO "RecipientTombstone" ("id") VALUES ($1)',
+        [interleaved],
+      );
+      await holder.query('DELETE FROM "Recipient" WHERE "id" = $1', [interleaved]);
+      await holder.query("COMMIT");
+
+      // Now the publish proceeds and sees the deletion: no Recipient, so it is
+      // rejected and inserts nothing. The rejection is proof enough that no
+      // delivery work exists — an accepted publish always creates one per
+      // Recipient — so the test reads the outbox status rather than the table.
+      await expect(publishing).resolves.toEqual({
+        accepted: false,
+        code: "invalid_recipient",
+      });
+      await expect(getEventDeliveryState(interleavedEventId)).resolves.toBeNull();
+    } finally {
+      await holder.end();
+      await cleanupNotificationTestData({
+        recipientIds: [interleaved],
+        eventIds: [interleavedEventId],
+      });
+    }
+  });
+
+  it("completes a sole-recipient event with a terminal failure, not a silent success", async () => {
+    const sole = "user_test_ticket05_sole_20261211";
+    const soleEventId = "evt_test_ticket05_sole_20261211";
+    await cleanupNotificationTestData({
+      recipientIds: [sole],
+      eventIds: [soleEventId],
+    });
+    await registerRecipient(sole);
+    await publishProductEvent({
+      eventId: soleEventId,
+      eventType: "account.notice",
+      schemaVersion: 1,
+      recipients: [sole],
+      title: "Sole recipient",
+      message: "This event's only Recipient is deleted before delivery.",
+    });
+
+    await deleteRecipient(sole);
+    await processNotificationDeliveries();
+
+    // spec.md:34 — complete only when every Recipient has a durable Notification
+    // or a recorded terminal failure. Erasing the delivery row would report
+    // "complete, terminal 0" with no Notification, which is neither.
+    await expect(getEventDeliveryState(soleEventId)).resolves.toMatchObject({
+      status: "complete",
+      pending: 0,
+      delivered: 0,
+      terminal: 1,
+    });
+
+    // spec.md:40 — no content of a deleted account survives settlement.
+    await expect(getEventContent(soleEventId)).resolves.toEqual({
+      title: null,
+      message: null,
+    });
+
+    await cleanupNotificationTestData({
+      recipientIds: [sole],
+      eventIds: [soleEventId],
+    });
+  });
+
+  it("keeps content when a terminal failure is still redrivable", async () => {
+    const recoverable = "user_test_ticket05_recoverable_20261211";
+    const recoverableEventId = "evt_test_ticket05_recoverable_20261211";
+    await cleanupNotificationTestData({
+      recipientIds: [recoverable],
+      eventIds: [recoverableEventId],
+    });
+    await registerRecipient(recoverable);
+
+    // The recoverable pair is recorded terminal `upstream_rejected`: the
+    // delivery pass makes the last transient failure terminal on its own, so
+    // the test drives the real path instead of writing the row by hand.
+    const upstreamRejected = "upstream_rejected";
+    await publishProductEvent({
+      eventId: recoverableEventId,
+      eventType: "account.notice",
+      schemaVersion: 1,
+      recipients: [recoverable],
+      title: "Recoverable",
+      message: "A live Recipient's terminal failure may be redriven.",
+    });
+    await expect(
+      processNotificationDeliveries({
+        now: nextPoll,
+        deliver: async () => ({
+          outcome: "terminal",
+          errorCode: upstreamRejected,
+        }),
+      }),
+    ).resolves.toMatchObject({ claimed: 1, failed: 1, retried: 0 });
+    await expect(getEventDeliveryState(recoverableEventId)).resolves.toMatchObject({
+      status: "complete",
+      terminal: 1,
+    });
+    await expect(
+      getDeliveryOutcome(recoverableEventId, recoverable),
+    ).resolves.toEqual({ status: "terminal", errorCode: upstreamRejected });
+
+    // Ticket 06 redrive reopens this row; its content must still be there.
+    await expect(getEventContent(recoverableEventId)).resolves.toEqual({
+      title: "Recoverable",
+      message: "A live Recipient's terminal failure may be redriven.",
+    });
+
+    await cleanupNotificationTestData({
+      recipientIds: [recoverable],
+      eventIds: [recoverableEventId],
+    });
   });
 });

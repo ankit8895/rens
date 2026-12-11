@@ -15,6 +15,12 @@ This skill has you show commands, outputs and captured artifacts. **Redact every
 
 If the redacted output is not enough to diagnose the bug, say so and ask the user.
 
+## Findings
+
+A review finding is one bug among several. When the user hands you an ID like `S3` or `P2`, read `.scratch/<feature-slug>/review.md` and take that finding's row: its file and line are the place to start, not a retyped description. `/code-review` writes that file (see its step 6). If the file or ID is missing, ask for it rather than guessing which finding was meant.
+
+Diagnose a batch one finding at a time, unless they share one cause: run the loop for the first, then re-check whether the same root explains the rest before building a second loop.
+
 ## Phase 1: Build a feedback loop
 
 **This is the skill.** Everything else is mechanical. If you have a **tight** pass/fail signal for the bug (one that goes red on _this_ bug), you will find the cause; bisection, hypothesis-testing, and instrumentation all just consume it. If you don't have one, no amount of staring at code will save you.

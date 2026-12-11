@@ -8,17 +8,24 @@ or retried work recreate the deleted Inbox.
 
 `deleteRecipient` removes, in one transaction:
 
-- the Recipient's `Notification` rows (the Inbox and its read state),
-- their `EventRecipientDelivery` rows (pending, delivered, or terminal), and
+- the Recipient's `Notification` rows (the Inbox and its read state), and
 - the `Recipient` registry row.
 
-The `EventRecipientDelivery` row is scoped to one Recipient even though the
-event is shared, so deleting it does not touch the event or any other
-Recipient's work. The event-level `ProductEventOutbox` record is left in place:
-it is shared by every Recipient, and a settled event has already discarded its
-content and keeps only a keyed, non-reversible digest for deduplication. That
-digest is not personal data and is retained indefinitely so a retried publish
-stays a no-op.
+Their `EventRecipientDelivery` rows are kept but recorded as terminal
+`invalid_recipient` (they carry no content). This mirrors what the delivery path
+already does when it reaches an absent Recipient, and it is what lets an event
+whose only Recipient was deleted complete with a *recorded failure* rather than
+as a silent success. Erasing the rows would leave `settleEvents` seeing zero
+deliveries and reporting "complete" with no Notification and no terminal
+outcome, which the operator contract (spec: completion requires a durable
+Notification or a recorded terminal failure) forbids.
+
+The event-level `ProductEventOutbox` record is left in place: it is shared by
+every Recipient, and a settled event has already discarded its content and keeps
+only a keyed, non-reversible digest for deduplication. That digest is not
+personal data and is retained indefinitely so a retried publish stays a no-op.
+Settlement discards the content once no redrivable delivery remains — every
+delivery delivered, or every terminal failure belonging to a deleted Recipient.
 
 ## Tombstone: retained indefinitely, and it wins
 
@@ -29,9 +36,11 @@ deleted identity stays deleted:
 - `registerRecipient` refuses a tombstoned identity, so a delayed `user.created`,
   an out-of-order `user.updated`, or a session sync from a stale session cannot
   recreate the Recipient.
-- Registration and deletion are serialized per identity with a transaction-scoped
-  advisory lock (`pg_advisory_xact_lock`), so a registration that races a
-  deletion cannot slip its upsert in after the purge.
+- Registration, deletion, and publish are serialized per identity with a
+  transaction-scoped advisory lock (`pg_advisory_xact_lock`), so a registration
+  that races a deletion cannot slip its upsert in after the purge, and a publish
+  that races a deletion cannot read the Recipient and then insert delivery work
+  the purge never sees.
 - Every terminal outcome already treats a missing Recipient as an
   `invalid_recipient` failure, and nothing in publish or delivery ever creates a
   Recipient, so accepted work cannot resurrect the Inbox either. Redrive
@@ -61,8 +70,8 @@ bound. There is no application-level backup beyond the live database.
 ## Consequences
 
 - Deletion is idempotent: a repeated event finds the tombstone, re-runs the
-  purge (a no-op on already-removed rows), and does not report a second first
-  deletion.
+  purge (a no-op on already-removed rows and already-terminal deliveries), and
+  does not report a second first deletion.
 - The tombstone table grows by one small row per deleted account and is never
   pruned; that is the intended cost of not resurrecting deleted users.
 - A deleted identity that still holds a valid session sees an "account deleted"

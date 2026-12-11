@@ -263,9 +263,16 @@ async function recordOutcome(
 
 /**
  * Marks each pending event complete once every Recipient has either a durable
- * Notification or a recorded terminal failure. When completion left no terminal
- * failure, the raw payload is discarded; the keyed deduplication digest and the
- * accepted-event identity remain.
+ * Notification or a recorded terminal failure.
+ *
+ * The raw payload is discarded once no redrivable delivery remains: every
+ * delivery is either delivered or terminal for a Recipient that cannot be
+ * brought back (deleted, i.e. tombstoned). A terminal failure for a Recipient
+ * that still exists stays redrivable, so its content is kept until ticket 06's
+ * redrive can resolve it.
+ *
+ * A pending event with no deliveries and no content is marked terminal instead
+ * of complete: it has nothing to deliver and no successful outcome to report.
  *
  * The sweep is not limited to events claimed in this pass. It re-examines every
  * event still marked pending, so an event whose last delivery finished but whose
@@ -280,24 +287,48 @@ async function settleEvents(now: Date): Promise<void> {
 
   for (const { eventId } of openEvents) {
     const deliveries = await db.orm.public.EventRecipientDelivery
-      .select("status")
+      .select("status", "recipientId")
       .where({ eventId })
       .all();
 
     const pending = deliveries.filter((d) => d.status === "pending").length;
     if (pending > 0) continue;
 
-    const terminal = deliveries.filter((d) => d.status === "terminal").length;
-    const complete = {
+    const terminal = deliveries.filter((d) => d.status === "terminal");
+    // Content may go when nothing can be redriven: every delivery succeeded, or
+    // every failure belongs to a Recipient that is now deleted (its terminal
+    // outcome is final). A terminal failure for a Recipient that still exists
+    // stays redrivable, so its content is kept for ticket 06. An event with no
+    // deliveries at all has nothing left to deliver, so its content is gone too.
+    const discardable =
+      terminal.length === 0 || (await allTombstoned(terminal));
+
+    await db.orm.public.ProductEventOutbox.where({ eventId }).update({
       status: "complete",
       completedAt: now,
-      ...(terminal === 0
+      ...(discardable
         ? { title: null, message: null, destination: null }
         : {}),
-    };
-
-    await db.orm.public.ProductEventOutbox.where({ eventId }).update(complete);
+    });
   }
+}
+
+/**
+ * Whether every one of these deliveries belongs to a deleted (tombstoned)
+ * Recipient, so none of their terminal outcomes can be redriven.
+ */
+async function allTombstoned(
+  deliveries: Array<{ recipientId: string }>,
+): Promise<boolean> {
+  const recipientIds = deliveries.map((delivery) => delivery.recipientId);
+  if (recipientIds.length === 0) return false;
+
+  const tombstones = await db.orm.public.RecipientTombstone
+    .select("id")
+    .where((tombstone) => tombstone.id.in(recipientIds))
+    .all();
+
+  return tombstones.length === recipientIds.length;
 }
 
 /**
