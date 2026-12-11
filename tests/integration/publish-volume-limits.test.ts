@@ -120,4 +120,46 @@ describe("shipped volume defaults", () => {
     expect(DEFAULT_VOLUME_LIMITS.maxDeliveriesPerWindow).toBeGreaterThan(0);
     expect(DEFAULT_VOLUME_LIMITS.windowMs).toBeGreaterThan(0);
   });
+
+  it("applies the configured limits when no explicit limit is passed", async () => {
+    // Regression guard for the default read: every other case pins `volume`, so
+    // this is the only one that exercises `volumeLimits()` reading the
+    // environment. With the shipped path, a budget set to one delivery and a
+    // single accepted delivery makes the next event defer.
+    const eventId = `${eventPrefix}_env_first`;
+    const secondEventId = `${eventPrefix}_env_second`;
+
+    const savedBudget = process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"];
+    const savedWindow = process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"];
+    process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"] = "1";
+    process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"] = "60000";
+    try {
+      // Start from an empty window: the earlier cases left accepted deliveries
+      // that would otherwise count against this one-delivery budget.
+      await cleanupNotificationTestData({ eventIdPrefixes: [eventPrefix] });
+
+      await expect(
+        publishProductEvent({ ...base, eventId }, { now: at(0) }),
+      ).resolves.toEqual({ accepted: true, eventId });
+
+      await expect(
+        publishProductEvent({ ...base, eventId: secondEventId }, { now: at(1) }),
+      ).resolves.toMatchObject({ accepted: false, code: "volume_exceeded" });
+    } finally {
+      if (savedBudget === undefined) {
+        delete process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"];
+      } else {
+        process.env["NOTIFICATIONS_MAX_DELIVERIES_PER_WINDOW"] = savedBudget;
+      }
+      if (savedWindow === undefined) {
+        delete process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"];
+      } else {
+        process.env["NOTIFICATIONS_VOLUME_WINDOW_MS"] = savedWindow;
+      }
+      await cleanupNotificationTestData({
+        recipientIds: [recipient],
+        eventIds: [eventId, secondEventId],
+      });
+    }
+  });
 });

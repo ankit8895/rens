@@ -71,20 +71,20 @@ export async function checkVolumeBudget(
 
   // The overflow oldest rows must age out of the window before the request
   // fits. Find the createdAt of the last one still inside it; `retryAfterMs` is
-  // when that row leaves the window.
-  const boundary = await tx.orm.public.EventRecipientDelivery.select("createdAt")
+  // when that row leaves the window. One row is all this needs, so `.first()`
+  // (with the offset choosing which row) — `.all()` would read and discard a
+  // page.
+  const lastToExpire = await tx.orm.public.EventRecipientDelivery.select("createdAt")
     .where((delivery) => delivery.createdAt.gte(windowStart))
     .where((delivery) => delivery.createdAt.lte(now))
     .orderBy((delivery) => delivery.createdAt.asc())
     .offset(overflow - 1)
-    .limit(1)
-    .all();
+    .first();
 
-  const lastToExpire = boundary[0]?.createdAt;
   const retryAfterMs =
-    lastToExpire === undefined
+    lastToExpire === null
       ? limits.windowMs
-      : Math.max(1, lastToExpire.getTime() + limits.windowMs - now.getTime());
+      : Math.max(1, lastToExpire.createdAt.getTime() + limits.windowMs - now.getTime());
 
   return { allowed: false, retryAfterMs };
 }

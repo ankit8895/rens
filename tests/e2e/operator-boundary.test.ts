@@ -15,10 +15,18 @@ function appSourceFiles(directory: string): string[] {
 /**
  * Privileged operator interfaces. None may be imported or named from `app/`,
  * which is the browser-reachable surface: redrive is operator-only server-side
- * work, and the inspection reads deliberately avoid content. Exposing either
- * from an entrypoint would put a privileged control behind a user session.
+ * work, the inspection reads deliberately avoid content but expose all
+ * Recipients' failure state, and the audit read exposes every operator's
+ * actions. Exposing any of them from an entrypoint would put a privileged
+ * control behind an ordinary user session.
  */
-const PRIVILEGED_SYMBOLS = ["redriveTerminalDelivery", "getOperationalMetrics"];
+const PRIVILEGED_SYMBOLS = [
+  "redriveTerminalDelivery",
+  "getOperationalMetrics",
+  "listTerminalFailures",
+  "getEventDeliveryReport",
+  "listOperatorActions",
+];
 
 describe("operator recovery boundary", () => {
   it("does not expose redrive or operator inspection through app code", () => {

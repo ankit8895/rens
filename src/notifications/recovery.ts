@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "../prisma/db";
 import { Delivery } from "./event";
 import { lockRecipient } from "./lock";
+import { isRecipientDeletedWithin } from "./recipient";
 
 /*
  * Module contract: `operatorId` must come from a verified server-side identity
@@ -104,11 +105,10 @@ export async function redriveTerminalDelivery(
 
     // A deleted Recipient must never regain an Inbox; recovery is prohibited
     // for a tombstoned identity regardless of the delivery's recorded state.
-    const tombstone = await tx.orm.public.RecipientTombstone
-      .select("id")
-      .first({ id: recipientId });
-    if (tombstone !== null) {
-      await record("blocked_deleted");
+    // This is the same tombstone check registration and deletion use, run in
+    // this transaction so it is atomic with the reopen under the lock.
+    if (await isRecipientDeletedWithin(tx, recipientId)) {
+      await record("recipient_deleted");
       return { redriven: false as const, code: "recipient_deleted" as const };
     }
 
@@ -190,7 +190,14 @@ export type OperatorActionRecord = {
   createdAt: string;
 };
 
-/** Reads recent operator actions, newest first. Content-free. */
+/**
+ * Reads recent operator actions, newest first. Content-free.
+ *
+ * This is a server-only operator read: it exposes every operator's audit trail
+ * (who redrove which pair, and how it ended), so — like redrive itself — it must
+ * be reached only from a trusted operator process, never an `app/` entrypoint.
+ * The module performs no authorization of its own; the caller is responsible.
+ */
 export async function listOperatorActions(
   { limit = 100 }: { limit?: number } = {},
 ): Promise<OperatorActionRecord[]> {

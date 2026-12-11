@@ -26,6 +26,9 @@ export type OperationalMetrics = {
 };
 
 export async function getOperationalMetrics(): Promise<OperationalMetrics> {
+  // Each count is one typed aggregate over its own model; the shape repeats
+  // because Prisma 8 types `aggregate` per model, so a shared helper would need
+  // a fragile cross-model union. The repetition is the typed API's, not ours.
   const [pendingEvents, completeEvents] = await Promise.all([
     db.orm.public.ProductEventOutbox.where({ status: "pending" }).aggregate(
       (aggregate) => ({ count: aggregate.count() }),

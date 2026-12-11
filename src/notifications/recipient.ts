@@ -82,6 +82,23 @@ export async function isRecipientDeleted(clerkUserId: string): Promise<boolean> 
 }
 
 /**
+ * The transaction-scoped form of {@link isRecipientDeleted}: the same tombstone
+ * check, run inside the caller's transaction so it sees that transaction's
+ * snapshot. Redrive uses this — it runs under the per-Recipient advisory lock
+ * and must make the tombstone check and its reopen atomic, so it cannot use a
+ * separate connection. This is the single definition of "is this identity
+ * deleted"; both forms delegate to `findTombstone`.
+ *
+ * `clerkUserId` must be a verified Clerk user ID (see the module contract).
+ */
+export async function isRecipientDeletedWithin(
+  tx: Transaction,
+  clerkUserId: string,
+): Promise<boolean> {
+  return (await findTombstone(tx, clerkUserId)) !== null;
+}
+
+/**
  * Applies a verified Clerk deletion: removes the Recipient's active Inbox and
  * registry row, records their pending/delivered Delivery work as terminal
  * `invalid_recipient`, and retains a minimal tombstone so delayed or retried

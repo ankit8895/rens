@@ -241,7 +241,7 @@ describe("redrive is refused for work it cannot recover", () => {
           action.eventId === deletedEventId &&
           action.recipientId === deletedRecipientId,
       ),
-    ).toMatchObject({ outcome: "blocked_deleted" });
+    ).toMatchObject({ outcome: "recipient_deleted" });
   });
 
   it("reports an event or pair that does not exist", async () => {
